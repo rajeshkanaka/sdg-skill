@@ -39,3 +39,10 @@ evals/runs/
 
 # Local LLM cache
 .cache/
+
+# Root-level scratch outputs from `sdg-skill compose`/demo runs.
+# Real demo artefacts live under docs/demos/ — these are stray dumps.
+/specs.md
+/specs[0-9]*.md
+/schema.sql
+/compose_meta.json

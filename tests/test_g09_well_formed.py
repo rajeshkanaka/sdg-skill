@@ -45,8 +45,8 @@ def test_jinja_leftover_fails():
         "emitted_by: sdg-skill@0.1.0\n"
         "---\n\n"
         "## §0. Role\n## §1. Output format\n## §2. Volume\n"
-        "## §3. Tables\n## §4. Quality bar\n## §5. Negative constraints\n"
-        "## §6. Pre-emit ritual\n\n"
+        "## §3. Tables\n## §4. Quality bar\n## §5. Failure recovery\n"
+        "## §6. Emission protocol\n\n"
         "Whoops {{ unrendered }}\n"
     )
     result = check(bad)
@@ -68,8 +68,8 @@ def test_bad_schema_hash_format_fails():
         "emitted_by: sdg-skill@0.1.0\n"
         "---\n\n"
         "## §0. Role\n## §1. Output format\n## §2. Volume\n"
-        "## §3. Tables\n## §4. Quality bar\n## §5. Negative constraints\n"
-        "## §6. Pre-emit ritual\n"
+        "## §3. Tables\n## §4. Quality bar\n## §5. Failure recovery\n"
+        "## §6. Emission protocol\n"
     )
     result = check(bad)
     assert not result.passed

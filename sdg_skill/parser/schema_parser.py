@@ -59,6 +59,35 @@ def _split_quoted_cols(raw: str) -> tuple[str, ...]:
     return tuple(re.sub(r'^["\']|["\']$', "", c.strip()) for c in raw.split(",") if c.strip())
 
 
+_UNIQUE_COLS_RE = re.compile(r"UNIQUE\s*\(\s*(.*?)\s*\)", flags=re.IGNORECASE | re.DOTALL)
+
+
+def _extract_unique_cols(node: exp.Expression) -> tuple[str, ...]:
+    """Pull column names out of a UNIQUE constraint node regardless of
+    the shape sqlglot returns. Tries (in order): ``node.this.expressions``,
+    ``node.expressions``, an Identifier walk, and finally a regex on the
+    rendered SQL. Returns ``()`` only if every approach yields nothing —
+    callers should skip empty UNIQUE constraints.
+    """
+    candidates: list[exp.Expression] = []
+    inner = getattr(node, "this", None)
+    if inner is not None and hasattr(inner, "expressions") and inner.expressions:
+        candidates.extend(inner.expressions)
+    if not candidates and getattr(node, "expressions", None):
+        candidates.extend(node.expressions)
+    cols = tuple(_named(c) for c in candidates if hasattr(c, "name") and c.name)
+    if cols:
+        return cols
+    ident_names = tuple(i.name for i in node.find_all(exp.Identifier) if i.name)
+    if ident_names:
+        return ident_names
+    rendered = node.sql(dialect=_DIALECT)
+    m = _UNIQUE_COLS_RE.search(rendered)
+    if m:
+        return _split_quoted_cols(m.group(1))
+    return ()
+
+
 def _strip_schema_qualifier(name: str) -> str:
     """``public.users`` → ``users``. We track the unqualified name only."""
     return name.rsplit(".", 1)[-1]
@@ -199,9 +228,9 @@ def _parse_create_table(stmt: exp.Create, schema: ParsedSchema) -> Table | None:
         elif isinstance(expr, exp.PrimaryKey):
             primary_key = tuple(_named(e) for e in expr.expressions)
         elif isinstance(expr, exp.UniqueColumnConstraint):
-            uniques.append(
-                UniqueConstraint(columns=tuple(_named(e) for e in expr.find_all(exp.Column)))
-            )
+            cols = _extract_unique_cols(expr)
+            if cols:
+                uniques.append(UniqueConstraint(columns=cols))
         elif isinstance(expr, exp.ForeignKey):
             fk = _parse_table_foreign_key(expr)
             if fk is not None:
@@ -247,8 +276,9 @@ def _absorb_table_constraint(
         if fk is not None:
             foreign_keys.append(fk)
     elif isinstance(inner, exp.UniqueColumnConstraint):
-        cols = tuple(_named(e) for e in inner.find_all(exp.Column))
-        uniques.append(UniqueConstraint(columns=cols, name=constraint_name))
+        cols = _extract_unique_cols(inner)
+        if cols:
+            uniques.append(UniqueConstraint(columns=cols, name=constraint_name))
     elif isinstance(inner, exp.CheckColumnConstraint):
         checks.append(
             CheckConstraint(expression=inner.this.sql(dialect=_DIALECT), name=constraint_name)

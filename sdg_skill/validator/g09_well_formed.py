@@ -31,8 +31,8 @@ REQUIRED_HEADINGS = (
     "§2. Volume",
     "§3. Tables",
     "§4. Quality bar",
-    "§5. Negative constraints",
-    "§6. Pre-emit ritual",
+    "§5. Failure recovery",
+    "§6. Emission protocol",
 )
 
 _FRONTMATTER_RE = re.compile(r"^---\r?\n(.*?)\r?\n---\r?\n", flags=re.DOTALL)

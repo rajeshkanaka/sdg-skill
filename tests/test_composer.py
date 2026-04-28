@@ -63,8 +63,8 @@ def test_compose_toy_produces_valid_skill(schema_toy):
         "§2. Volume",
         "§3. Tables",
         "§4. Quality bar",
-        "§5. Negative constraints",
-        "§6. Pre-emit ritual",
+        "§5. Failure recovery",
+        "§6. Emission protocol",
     ):
         assert heading in text, f"missing heading: {heading}"
     assert "### authors" in text
@@ -147,3 +147,49 @@ def test_schema_hash_changes_with_schema_content(schema_toy, schema_library):
     text_b, meta_b = compose_from_file(schema_library)
     assert meta_a["schema_hash"] != meta_b["schema_hash"]
     assert meta_a["spec_hash"] != meta_b["spec_hash"]
+
+
+def test_compose_marks_cycle_fk_in_rendered_specs(schema_delta_astra):
+    """End-to-end: cycle in DDL → ⚠ cycle-FK marker reaches the prompt.
+    Without this, the LLM sees an FK to a not-yet-emitted parent with no
+    instruction on how to bootstrap → refusal (the demo-blocker bug)."""
+    text, meta = compose_from_file(schema_delta_astra)
+    assert meta["back_edge_count"] >= 1
+    assert "⚠ This schema contains FK cycles" in text
+    assert "[⚠ cycle-FK" in text
+    assert "*(participates in a cycle" in text
+
+
+def test_compose_no_cycle_markers_for_dag(schema_library):
+    """Sanity: DAG schemas don't pollute the table-listing with cycle
+    warnings. The §4 rule text always mentions cycle-FK as a *rule*; the
+    things that must be absent for a DAG are (a) the §3 banner, (b) the
+    per-table 'participates in a cycle' annotation, (c) the inline
+    '[⚠ cycle-FK — see §4.1 exception]' marker on FK list items."""
+    text, meta = compose_from_file(schema_library)
+    assert meta["back_edge_count"] == 0
+    assert "⚠ This schema contains FK cycles" not in text
+    assert "*(participates in a cycle" not in text
+    assert "[⚠ cycle-FK — see §4.1 exception]" not in text
+
+
+def test_compose_unique_constraint_renders_columns(schema_delta_astra):
+    """Regression: tblUserRoles UNIQUE (iFKUserMasterId, iFKRoleMasterId)
+    must render with both column names — not as ``- ()``."""
+    text, _ = compose_from_file(schema_delta_astra)
+    assert "(iFKUserMasterId, iFKRoleMasterId)" in text
+    assert "\n- ()" not in text  # no empty UNIQUE constraints anywhere
+
+
+def test_compose_delta_astra_topo_demo_ready(schema_delta_astra):
+    """The actual demo signal: tblAnnotations comes AFTER its parents.
+    A failure here means the LLM will reject the skill on this schema."""
+    text, _ = compose_from_file(schema_delta_astra)
+    pos_ann = text.find("### tblAnnotations")
+    pos_org = text.find("### tblCustOrganizations")
+    pos_user = text.find("### tblUserMaster")
+    pos_proj = text.find("### tblProjects")
+    assert pos_ann > 0 and pos_org > 0 and pos_user > 0 and pos_proj > 0
+    assert pos_ann > pos_org
+    assert pos_ann > pos_user
+    assert pos_ann > pos_proj

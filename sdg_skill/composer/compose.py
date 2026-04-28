@@ -21,7 +21,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoes
 from sdg_skill import __version__
 from sdg_skill.composer.safe_md import safe_md, safe_md_list
 from sdg_skill.parser.schema_hash import schema_hash as compute_schema_hash
-from sdg_skill.parser.types import ParsedSchema, Table
+from sdg_skill.parser.types import ParsedSchema
 
 PROMPT_TEMPLATE_VERSION = 1
 
@@ -93,7 +93,17 @@ def compose(
     )
     counts = row_counts or _default_row_counts(schema)
 
-    ordered: list[Table] = schema.topological_order()
+    ordered, back_edges_set = schema.topological_order_with_back_edges()
+
+    # Index back-edges by (child_table, fk_columns_tuple, parent_table) for
+    # O(1) lookup from the template. Also build a per-table flag so the
+    # composer can highlight cyclic-dependent tables in their headings.
+    back_edge_index: dict[tuple[str, tuple[str, ...], str], bool] = {
+        triple: True for triple in back_edges_set
+    }
+    cyclic_tables: set[str] = {child for child, _, _ in back_edges_set} | {
+        parent for _, _, parent in back_edges_set
+    }
 
     env = _build_env()
     template = env.get_template("base_template.md.j2")
@@ -118,6 +128,9 @@ def compose(
         row_counts={t.name: counts.get(t.name, 25) for t in ordered},
         data_date_min=data_date_min,
         data_date_max=data_date_max,
+        back_edges=back_edge_index,
+        cyclic_tables=cyclic_tables,
+        has_cycles=bool(back_edges_set),
     )
 
     meta = {
@@ -128,6 +141,11 @@ def compose(
         "enum_count": len(schema.enums),
         "total_rows_target": sum(counts.values()),
         "emitted_at_utc": emitted_at,
+        "back_edge_count": len(back_edges_set),
+        "back_edges": [
+            {"child": child, "columns": list(cols), "parent": parent}
+            for child, cols, parent in sorted(back_edges_set)
+        ],
     }
     return rendered, meta
 

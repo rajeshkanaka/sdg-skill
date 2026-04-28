@@ -140,3 +140,97 @@ def test_schema_hash_stable_across_whitespace():
     assert schema_hash(a) == schema_hash(b)
     assert schema_hash(a).startswith("sha256:")
     assert len(schema_hash(a).split(":", 1)[1]) == 64
+
+
+def test_multi_column_unique_extracted():
+    """Regression: sqlglot puts UNIQUE(a,b) cols in node.this as a Schema —
+    not as Column children. The naive ``find_all(exp.Column)`` walk returned
+    empty, producing ``UNIQUE ()`` in specs.md and breaking the demo."""
+    sql = """
+    CREATE TABLE roles (
+        id UUID PRIMARY KEY,
+        user_id UUID NOT NULL,
+        role_id UUID NOT NULL,
+        UNIQUE (user_id, role_id)
+    );
+    """
+    schema = parse_schema(sql)
+    roles = schema.table_by_name("roles")
+    assert roles is not None
+    assert len(roles.uniques) == 1
+    assert roles.uniques[0].columns == ("user_id", "role_id")
+
+
+def test_named_multi_column_unique_extracted():
+    """Same regression for the ``CONSTRAINT name UNIQUE (...)`` syntax."""
+    sql = """
+    CREATE TABLE roles (
+        id UUID PRIMARY KEY,
+        a UUID NOT NULL,
+        b UUID NOT NULL,
+        CONSTRAINT uq_ab UNIQUE (a, b)
+    );
+    """
+    schema = parse_schema(sql)
+    roles = schema.table_by_name("roles")
+    assert roles is not None
+    assert any(uq.columns == ("a", "b") for uq in roles.uniques)
+
+
+def test_topo_with_back_edges_resolves_two_table_cycle():
+    """Regression: Delta-Astra-shaped 2-table cycle. Plain Kahn's halts
+    because both tables have unmet parents; the cycle-aware sort must
+    emit *some* order plus mark the back-edge so the LLM can NULL it."""
+    sql = """
+    CREATE TABLE orgs (
+        id UUID PRIMARY KEY,
+        created_by UUID
+    );
+    CREATE TABLE users (
+        id UUID PRIMARY KEY,
+        org_id UUID NOT NULL
+    );
+    ALTER TABLE orgs ADD CONSTRAINT fk_orgs_creator
+        FOREIGN KEY (created_by) REFERENCES users(id);
+    ALTER TABLE users ADD CONSTRAINT fk_users_org
+        FOREIGN KEY (org_id) REFERENCES orgs(id);
+    """
+    schema = parse_schema(sql)
+    ordered, back_edges = schema.topological_order_with_back_edges()
+    names = [t.name for t in ordered]
+    assert set(names) == {"orgs", "users"}
+    assert len(back_edges) == 1
+    child, cols, parent = next(iter(back_edges))
+    assert (child, parent) in {("orgs", "users"), ("users", "orgs")}
+    assert len(cols) == 1
+
+
+def test_topo_orders_delta_astra_correctly(schema_delta_astra):
+    """The bug that broke the demo: tblAnnotations has 4 FKs and was
+    emitted FIRST under the old alphabetical fallback, making every FK
+    point at a table the LLM had not yet seen. The cycle-aware sort with
+    ``min unmet deps`` heuristic must put leaf-tables (no FKs) early and
+    fan-in tables (many FKs) late."""
+    schema = parse_schema_file(schema_delta_astra)
+    ordered, back_edges = schema.topological_order_with_back_edges()
+    pos = {t.name: i for i, t in enumerate(ordered)}
+    assert "tblAnnotations" in pos
+    assert "tblCustOrganizations" in pos
+    assert "tblUserMaster" in pos
+    assert pos["tblAnnotations"] > pos["tblCustOrganizations"]
+    assert pos["tblAnnotations"] > pos["tblUserMaster"]
+    assert pos["tblAnnotations"] > pos["tblProjects"]
+    # tblComments / tblMeasurements / tblAnnotations are all fan-in tables
+    # that depend on tblUserMaster — they must come after it.
+    for child in ("tblComments", "tblMeasurements", "tblAnnotations"):
+        assert pos[child] > pos["tblUserMaster"], f"{child} must come after tblUserMaster"
+    # Cycle is real (tblCustOrganizations.iCreatedBy ⇄ tblUserMaster) —
+    # the sort must surface at least one back-edge.
+    assert len(back_edges) >= 1
+
+
+def test_topo_back_edges_empty_for_dag(schema_library):
+    """Sanity check: a DAG schema produces no back-edges."""
+    schema = parse_schema_file(schema_library)
+    _, back_edges = schema.topological_order_with_back_edges()
+    assert back_edges == set()
