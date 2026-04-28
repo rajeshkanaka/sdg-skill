@@ -12,13 +12,13 @@
 | Field | Value |
 |-------|-------|
 | **Phase** | 0 — POC for CTO meeting 2026-04-29 12:00 IST |
-| **Active task** | `T04` — see `TASKS.md` |
+| **Active task** | `T06a` — see `TASKS.md` |
 | **Branch** | `main` |
-| **Last commit** | _none yet — repo just initialised_ |
-| **Last action** | Two-round principal-architect review applied. PLAN.md rev 3 + TASKS.md rev 3 land industry-grade controls: specs.md contract pinned, prompt-injection defence in composer, stable G01–G10 gate IDs, content-safety gate G10, 85% coverage CI, lockfile, Makefile, eval-history regression signal, demo backup plan, cost metering pinned to Vertex usage_metadata, redaction layer + dev-only kill-switch. T01–T03 done. |
-| **Next action** | T04 — write README.md, CLAUDE.md, LICENSE, SECURITY.md, CODEOWNERS, decisions.md template, eval-report.md template. Then T05/T05a/T05b/T05c (CI + Makefile + lockfile + __init__.py), then T06 (first commit). |
+| **Last commit** | `530ce6e` (T01–T05d: scaffold + governance + CI + lockfile) |
+| **Last action** | Scaffold + governance + CI committed (T06 done). 60-package uv.lock generated. CI configured with ruff + mypy --strict + pytest --cov-fail-under=85 + JSON-Schema lint. Eval set (toy / library / delta_astra) committed. ADR-001/002/003 written. |
+| **Next action** | T06a — write `tests/conftest.py` with shared fixtures (parsed_toy, parsed_library, parsed_delta_astra, fake_client, tmp_run_dir, make_run_id). After that: T07 (redact tests) → T08 (redact impl) → T09/T10 (logger) → T11 (run_id) → T12/T13/T14 (parser). |
 | **Blockers** | None. |
-| **Decision log** | `docs/decisions.md` (template created as part of T04). First three ADRs pre-decided: (1) Vertex Gemini Flash 2.5 + temperature=0 for Phase 0; (2) specs.md as versioned skill artefact with frontmatter + §0–§6 contract; (3) reflector deferred to Phase 1 to honour 24h budget. |
+| **Decision log** | ADR-001 specs.md contract, ADR-002 Vertex Gemini Flash 2.5 + temp=0, ADR-003 reflector deferred to P1. See `docs/decisions.md`. |
 
 ## Resume protocol (do this on every fresh session)
 

@@ -47,9 +47,8 @@
 - [x] **T05c** Added `sdg_skill/__init__.py` exposing `__version__` via `importlib.metadata`. _(done 2026-04-28, pre-commit)_
 - [x] **T05d** Copied `examples/schemas/delta_astra.sql` from sdg-poc;
   wrote `examples/schemas/{toy_2tables,library}.sql`. _(done 2026-04-28, pre-commit)_
-- [ ] **T06** First commit on main: scaffold + governance + CI + Makefile + lockfile + eval set.
-  - Acceptance: `git -C /Users/rajesh/side-track/sdg-skill log --oneline | wc -l` ≥ 1.
-  - (deps: T05, T05a, T05b, T05c, T05d)
+- [x] **T06** First commit on main: scaffold + governance + CI + Makefile + lockfile + eval set. _(done 2026-04-28, 530ce6e)_
+  - Acceptance: `git -C /Users/rajesh/side-track/sdg-skill log --oneline | wc -l` ≥ 1. ✓
 
 ### Foundations (cross-cutting; needed by every component below)
 
