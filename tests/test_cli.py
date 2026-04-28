@@ -1,0 +1,116 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+from typer.testing import CliRunner
+
+from sdg_skill.cli import app
+
+
+@pytest.fixture
+def runner() -> CliRunner:
+    # mix_stderr=False so we can assert separately on stdout vs stderr.
+    return CliRunner()
+
+
+def test_version_subcommand(runner):
+    result = runner.invoke(app, ["version"])
+    assert result.exit_code == 0
+    assert "sdg-skill" in result.stdout
+
+
+def test_version_flag(runner):
+    result = runner.invoke(app, ["--version"])
+    assert result.exit_code == 0
+    assert "sdg-skill" in result.stdout
+
+
+def test_version_short_flag(runner):
+    result = runner.invoke(app, ["-V"])
+    assert result.exit_code == 0
+    assert "sdg-skill" in result.stdout
+
+
+def test_compose_help(runner):
+    result = runner.invoke(app, ["compose", "--help"])
+    assert result.exit_code == 0
+    assert "schema" in result.stdout.lower()
+
+
+def test_compose_writes_specs_md(runner, schema_toy, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    out = tmp_path / "specs.md"
+    result = runner.invoke(app, ["compose", str(schema_toy), "--out", str(out)])
+    assert result.exit_code == 0, result.output
+    assert out.exists()
+    text = out.read_text()
+    assert text.startswith("---\n")
+    assert "§0. Role" in text
+    meta_path = out.parent / "compose_meta.json"
+    assert meta_path.exists()
+    meta = json.loads(meta_path.read_text())
+    assert meta["table_count"] == 2
+    assert meta["schema_hash"].startswith("sha256:")
+
+
+def test_compose_with_row_override(runner, schema_toy, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    out = tmp_path / "specs.md"
+    result = runner.invoke(app, ["compose", str(schema_toy), "--out", str(out), "--rows", "7"])
+    assert result.exit_code == 0
+    assert "rows: 7" in out.read_text()
+
+
+def test_compose_validates_by_default(runner, schema_toy, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    out = tmp_path / "specs.md"
+    result = runner.invoke(app, ["compose", str(schema_toy), "--out", str(out)])
+    assert result.exit_code == 0
+    # Human-readable output now goes to stderr (combined into result.output by CliRunner).
+    assert "G09 skill_well_formed: PASS" in result.output
+
+
+def test_compose_to_stdout(runner, schema_toy, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["compose", str(schema_toy), "--stdout"])
+    assert result.exit_code == 0
+    assert result.stdout.startswith("---\n")
+    assert "§0. Role" in result.stdout
+
+
+def test_compose_dash_out_means_stdout(runner, schema_toy, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["compose", str(schema_toy), "--out", "-"])
+    assert result.exit_code == 0
+    assert result.stdout.startswith("---\n")
+
+
+def test_compose_rejects_nul_bytes(runner, tmp_path):
+    bad = tmp_path / "bad.sql"
+    bad.write_bytes(b"CREATE TABLE t (id INT);\x00\x00")
+    result = runner.invoke(app, ["compose", str(bad), "--stdout"])
+    assert result.exit_code == 2
+    assert "NUL" in result.output
+
+
+def test_validate_existing_run(runner, schema_toy, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    run_dir = tmp_path / "myrun"
+    run_dir.mkdir()
+    runner.invoke(app, ["compose", str(schema_toy), "--out", str(run_dir / "specs.md")])
+    result = runner.invoke(app, ["validate", str(run_dir)])
+    assert result.exit_code == 0
+    payload = json.loads(result.stdout)
+    assert payload["passed"] is True
+    assert payload["checks"][0]["id"] == "G09"
+
+
+def test_generate_stub_exits_64(runner):
+    result = runner.invoke(app, ["generate"])
+    assert result.exit_code == 64
+
+
+def test_demo_stub_exits_64(runner):
+    result = runner.invoke(app, ["demo"])
+    assert result.exit_code == 64
