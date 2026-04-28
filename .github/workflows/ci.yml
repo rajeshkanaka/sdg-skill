@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-type-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    env:
+      PY_VERSION: ${{ matrix.python-version }}
+      SDG_SKILL_RUN_NETWORK_TESTS: ${{ secrets.SDG_SKILL_RUN_NETWORK_TESTS }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: "latest"
+
+      - name: Set up Python
+        run: uv python install "$PY_VERSION"
+
+      - name: Install dependencies (frozen)
+        run: uv sync --frozen --extra dev --extra llm
+
+      - name: Ruff lint
+        run: uv run ruff check .
+
+      - name: Ruff format check
+        run: uv run ruff format --check .
+
+      - name: Mypy strict
+        run: uv run mypy --strict sdg_skill
+
+      - name: Pytest with coverage
+        run: uv run pytest --cov=sdg_skill --cov-fail-under=85 --cov-report=term-missing
+
+      - name: Validate JSON Schemas
+        run: uv run python scripts/validate_schemas.py
+
+  artefact-self-check:
+    runs-on: ubuntu-latest
+    needs: lint-type-test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+      - name: Install deps
+        run: uv sync --frozen --extra dev
+      - name: Smoke compose against toy schema (no network)
+        run: |
+          uv run sdg-skill compose examples/schemas/toy_2tables.sql --out /tmp/specs.md || true
+          test -s /tmp/specs.md && head -20 /tmp/specs.md

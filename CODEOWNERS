@@ -1,0 +1,9 @@
+* @rajeshkanaka
+
+# Cross-cutting / safety-sensitive paths require explicit review.
+/PLAN.md         @rajeshkanaka
+/SECURITY.md     @rajeshkanaka
+/sdg_skill/io/redact.py             @rajeshkanaka
+/sdg_skill/validator/gates.py       @rajeshkanaka
+/prompts/                           @rajeshkanaka
+/specs/schemas/                     @rajeshkanaka

@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+*.egg-info/
+*.egg
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Run artifacts (working dir; not committed)
+runs/
+out/
+*.log
+
+# Committed demo artefacts (kept!): docs/demos/**
+# evals/history.jsonl is committed (regression signal); evals/runs/ is not
+evals/runs/
+
+# Local LLM cache
+.cache/
