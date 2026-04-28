@@ -119,6 +119,29 @@ def test_compose_injects_safe_when_comment_is_malicious():
     assert "flagged" in text
 
 
+def test_inline_unique_renders_in_template():
+    sql = """
+    CREATE TABLE accounts (
+        id    SERIAL PRIMARY KEY,
+        email TEXT NOT NULL UNIQUE,
+        name  TEXT NOT NULL
+    );
+    """
+    schema = parse_schema(sql)
+    text, _ = compose(schema, sql)
+    assert "Unique constraints" in text
+    assert "(email)" in text
+
+
+def test_sqlglot_warnings_dont_leak_to_stderr(schema_delta_astra, capsys):
+    from sdg_skill.composer.compose import compose_from_file
+
+    compose_from_file(schema_delta_astra)
+    captured = capsys.readouterr()
+    assert "unsupported syntax" not in captured.err.lower()
+    assert "falling back to" not in captured.err.lower()
+
+
 def test_schema_hash_changes_with_schema_content(schema_toy, schema_library):
     text_a, meta_a = compose_from_file(schema_toy)
     text_b, meta_b = compose_from_file(schema_library)

@@ -101,10 +101,14 @@ table — no more, no fewer.
 - ({{ fk.columns | safe_md_list }}) → `{{ fk.parent_table | safe_md }}`({{ fk.parent_columns | safe_md_list }})
 {% endfor %}
 {%- endif %}
-{% if table.uniques %}
+{%- set inline_uniques = table.columns | selectattr("is_unique") | list %}
+{% if table.uniques or inline_uniques %}
 **Unique constraints:**
 {% for uq in table.uniques -%}
 - ({{ uq.columns | safe_md_list }})
+{% endfor %}
+{% for col in inline_uniques -%}
+- ({{ col.name | safe_md }})
 {% endfor %}
 {%- endif %}
 {%- set inline_checks = table.columns | selectattr("inline_check") | list %}

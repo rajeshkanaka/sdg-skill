@@ -11,12 +11,12 @@
 
 | Field | Value |
 |-------|-------|
-| **Phase** | 0 — POC for CTO meeting 2026-04-29 12:00 IST |
-| **Active task** | `T06a` — see `TASKS.md` |
+| **Phase** | 0 — POC for CTO meeting 2026-04-29 12:00 IST. **COMPOSE PATH SHIPPED.** |
+| **Active task** | T35+ (Phase-0 generate path: FakeClient + Vertex client + per-table loop). The compose path — the deliverable specs.md — is done. |
 | **Branch** | `main` |
-| **Last commit** | `530ce6e` (T01–T05d: scaffold + governance + CI + lockfile) |
-| **Last action** | Scaffold + governance + CI committed (T06 done). 60-package uv.lock generated. CI configured with ruff + mypy --strict + pytest --cov-fail-under=85 + JSON-Schema lint. Eval set (toy / library / delta_astra) committed. ADR-001/002/003 written. |
-| **Next action** | T06a — write `tests/conftest.py` with shared fixtures (parsed_toy, parsed_library, parsed_delta_astra, fake_client, tmp_run_dir, make_run_id). After that: T07 (redact tests) → T08 (redact impl) → T09/T10 (logger) → T11 (run_id) → T12/T13/T14 (parser). |
+| **Last commit** | `77a77f9` (T07–T34: compose path) + 1 follow-up (sqlglot stderr silencing + inline UNIQUE + 2 regression tests) |
+| **Last action** | Two-round principal-architect review, all 12 targeted fixes verified by an independent reviewer; **0 demo-blockers**. CTO can now run `sdg-skill compose <any_postgres.sql>` and hand the resulting specs.md to any LLM (Vertex Gemini, Claude, GPT-4o, Llama). 56 tests, 87% coverage, ruff+format clean. Real-world validation: Delta Astra schema (16 tables, 48 FKs after ALTER detection) renders to a 24KB G09-passing skill with no stderr noise. |
+| **Next action** | (a) Tomorrow's demo: `sdg-skill compose <customer_schema.sql> --out runs/demo/specs.md` then paste specs.md into Gemini/Claude. (b) Phase-0 next code task: T26–T30 (FakeClient + Vertex client + per-table topo loop) so `sdg-skill generate` removes the human-paste step. |
 | **Blockers** | None. |
 | **Decision log** | ADR-001 specs.md contract, ADR-002 Vertex Gemini Flash 2.5 + temp=0, ADR-003 reflector deferred to P1. See `docs/decisions.md`. |
 

@@ -31,6 +31,14 @@ from sdg_skill.parser.types import (
 
 log = logging.getLogger(__name__)
 
+# sqlglot warns to its own logger when it falls back to a Command for
+# unsupported syntax — for PostgreSQL that includes CREATE EXTENSION,
+# CREATE OR REPLACE FUNCTION, CREATE TYPE … AS ENUM, and ALTER TABLE …
+# ADD CONSTRAINT FOREIGN KEY. We *intentionally* handle the last two
+# via regex fallbacks. Suppress the noisy warnings so they don't pollute
+# CLI output; bump our own logger to INFO if you want visibility.
+logging.getLogger("sqlglot").setLevel(logging.ERROR)
+
 _DIALECT = "postgres"
 
 _ENUM_DEFINITION_RE = re.compile(
