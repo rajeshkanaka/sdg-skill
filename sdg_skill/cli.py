@@ -6,9 +6,10 @@ implemented modules and exit with code 64 ("usage error / not
 implemented") and a clear message.
 
 Output discipline: all human-readable output (rich tables, status
-lines) goes to **stderr**. Only the artefact (specs.md or JSON report)
-goes to **stdout**, so callers can pipe (``sdg-skill compose foo.sql
---stdout | pbcopy``).
+lines) goes to **stderr**. Only the generated skill artifact (legacy
+Phase-0 filename: specs.md; canonical post-pivot filename: skills.md) or
+JSON report goes to **stdout**, so callers can pipe
+(``sdg-skill compose foo.sql --stdout | pbcopy``).
 """
 
 from __future__ import annotations
@@ -30,7 +31,10 @@ from sdg_skill.validator.g09_well_formed import check as check_well_formed
 app = typer.Typer(
     add_completion=False,
     no_args_is_help=True,
-    help="Read any schema.sql, write a portable AI skill (specs.md). Any LLM follows the skill to produce constraint-valid seed data.",
+    help=(
+        "Read schema.sql plus authored specs.md, write a portable AI skill "
+        "(skills.md). Any LLM follows the skill to produce constraint-valid seed data."
+    ),
 )
 
 err = Console(stderr=True)
@@ -53,7 +57,7 @@ def _cb(
         help="Print version and exit.",
     ),
 ) -> None:
-    """sdg-skill — schema → AI skill → any LLM produces data."""
+    """sdg-skill — schema + specs.md → skills.md → any LLM produces data."""
 
 
 @app.command()
@@ -67,35 +71,43 @@ def compose(
     schema_path: Path = typer.Argument(
         ..., exists=True, dir_okay=False, readable=True, help="Path to schema.sql"
     ),
-    out_path: str | None = typer.Option(
+    out_path: str
+    | None = typer.Option(
         None,
         "--out",
         "-o",
-        help="Output path. Pass '-' or use --stdout to write to stdout. Defaults to runs/<run-id>/specs.md.",
+        help=(
+            "Output path. Pass '-' or use --stdout to write to stdout. "
+            "Defaults to runs/<run-id>/specs.md in the legacy Phase-0 CLI; "
+            "post-pivot canonical filename is skills.md."
+        ),
     ),
     use_stdout: bool = typer.Option(
         False,
         "--stdout",
-        help="Write specs.md to stdout (suppresses summary table; equivalent to --out -).",
+        help="Write the generated skill artifact to stdout (suppresses summary table; equivalent to --out -).",
     ),
-    skill_name: str | None = typer.Option(
+    skill_name: str
+    | None = typer.Option(
         None, "--name", help="Skill name (defaults to schema filename stem)."
     ),
-    description: str | None = typer.Option(
+    description: str
+    | None = typer.Option(
         None, "--description", help="One-line description folded into frontmatter."
     ),
-    rows_per_table: int | None = typer.Option(
-        None, "--rows", help="Override row volume for every table."
-    ),
+    rows_per_table: int
+    | None = typer.Option(None, "--rows", help="Override row volume for every table."),
     no_validate: bool = typer.Option(
         False, "--no-validate", help="Skip the G09 well-formed check after rendering."
     ),
 ) -> None:
-    """Compose a specs.md (the AI skill) from a PostgreSQL schema.sql."""
+    """Compose a generated skills.md prompt artifact from a PostgreSQL schema.sql."""
 
     raw = schema_path.read_bytes()
     if b"\x00" in raw:
-        err.print(f"[red]error:[/red] {schema_path} contains NUL bytes — refusing to parse.")
+        err.print(
+            f"[red]error:[/red] {schema_path} contains NUL bytes — refusing to parse."
+        )
         raise typer.Exit(code=2)
     if len(raw) > 5 * 1024 * 1024:
         err.print(f"[red]error:[/red] {schema_path} > 5 MB — refusing to parse.")
@@ -149,7 +161,7 @@ def compose(
     table = Table(title="Compose summary", show_lines=False)
     table.add_column("Field", style="bold")
     table.add_column("Value")
-    table.add_row("specs.md", str(out_file.resolve()))
+    table.add_row("skill artifact", str(out_file.resolve()))
     table.add_row("compose_meta.json", str(meta_path.resolve()))
     table.add_row("schema_hash", meta["schema_hash"])
     table.add_row("spec_hash", meta["spec_hash"])
@@ -169,13 +181,15 @@ def compose(
             )
         else:
             err.print(f"[red]✗ G09 skill_well_formed: FAIL[/red] — {result.detail}")
-            err.print(f"[dim](specs.md is still on disk at {out_file} for debugging)[/dim]")
+            err.print(
+                f"[dim](generated skill artifact is still on disk at {out_file} for debugging)[/dim]"
+            )
             raise typer.Exit(code=2)
 
 
 @app.command()
 def generate() -> None:
-    """[Phase 0+] Run an LLM provider against a specs.md to produce CSVs."""
+    """[Phase 0+] Run an LLM provider against skills.md to produce CSVs."""
     err.print(
         "[yellow]generate is implemented in Phase 0 task T29/T30 — not yet available.[/yellow]"
     )
@@ -189,7 +203,7 @@ def validate(  # noqa: A001 — shadows builtin intentionally; this is a CLI ver
         exists=True,
         file_okay=False,
         dir_okay=True,
-        help="Run directory containing specs.md and data/",
+        help="Run directory containing the generated skill artifact and data/",
     ),
 ) -> None:
     """[Phase 0+] Run gates G01–G10 on a run directory."""
@@ -213,7 +227,9 @@ def validate(  # noqa: A001 — shadows builtin intentionally; this is a CLI ver
         "passed": result.passed,
     }
     report_path = run_dir / "validation_report.json"
-    report_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+    report_path.write_text(
+        json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8"
+    )
     print(json.dumps(payload, indent=2, sort_keys=True))
     if not result.passed:
         raise typer.Exit(code=2)
@@ -222,7 +238,9 @@ def validate(  # noqa: A001 — shadows builtin intentionally; this is a CLI ver
 @app.command()
 def demo() -> None:
     """[Phase 0+] End-to-end compose → generate → validate against an eval schema."""
-    err.print("[yellow]demo is implemented in Phase 0 task T36/T37 — not yet available.[/yellow]")
+    err.print(
+        "[yellow]demo is implemented in Phase 0 task T36/T37 — not yet available.[/yellow]"
+    )
     raise typer.Exit(code=64)
 
 

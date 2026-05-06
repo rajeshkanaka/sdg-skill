@@ -40,10 +40,11 @@ Hits do not silently pass. Runs with G10 failures are blocked.
 
 ## Sandboxing recommendation
 
-When generating data from a brand-new schema, consider running
-`sdg-skill compose` in an isolated environment first and reviewing the
-emitted `specs.md` before any `generate` call. The Composer/Generator
-split exists for this human-in-the-loop checkpoint.
+When generating data from a brand-new schema, consider validating the
+authored `specs.md`, then running `sdg-skill compose` in an isolated
+environment and reviewing the emitted `skills.md` before any `generate`
+call. The Composer/Generator split exists for this human-in-the-loop
+checkpoint.
 
 ## Supply chain
 

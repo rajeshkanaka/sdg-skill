@@ -25,8 +25,10 @@
 
 ## Hard rules for this codebase
 
-1. **specs.md is the deliverable.** Every change must answer "does this
-   make specs.md a better skill for any LLM?"
+1. **Vocabulary is fixed.** `specs.md` is the authored YAML
+   `DatasetContract`; `skills.md` is the generated LLM-facing prompt/skill.
+   Every change must answer "does this make the contract-to-skill path
+   better for any LLM?"
 2. **No procedural data generation.** This repo never ships row-producing
    logic. If you find yourself writing a Faker call to emit data into a
    CSV, stop — that belongs in `sdg-poc`, not here.

@@ -9,15 +9,16 @@
 ## ADR-001: specs.md is a versioned skill artefact, not free-form prose
 
 **Date:** 2026-04-28
-**Status:** Accepted
+**Status:** Superseded by ADR-004 for artifact naming; accepted for Phase-0 prompt structure
 
 ### Context
-The CTO clarified that `specs.md` is the *prompt to the AI* — it is the
-artefact that any LLM consumes to generate data. Phase 0 must therefore
-treat specs.md as a contract, not as documentation.
+The CTO clarified that Phase 0 needed a structured prompt artifact any LLM
+could consume to generate data. Phase 0 named that generated artifact
+`specs.md`; ADR-004 supersedes that naming and reserves `specs.md` for the
+authored YAML `DatasetContract`.
 
 ### Decision
-specs.md has the structure pinned in `PLAN.md` §5: required YAML
+The generated skill artifact has the structure pinned in `PLAN.md` §5: required YAML
 frontmatter (`name`, `description`, `version`, `schema_hash`,
 `prompt_template_version`, `allowed_providers`, `default_provider`,
 `emitted_at_utc`, `emitted_by`) followed by required sections §0–§6.
@@ -26,8 +27,8 @@ Validator gate `G09 skill_well_formed` enforces the contract.
 ### Consequences
 - Composer cannot deviate from the template structure.
 - Any change to the template bumps `prompt_template_version`.
-- Any LLM consuming specs.md can be tested against the contract.
-- specs.md files become diff-able and auditable across runs.
+- Any LLM consuming the generated skill artifact can be tested against the contract.
+- Generated skill artifacts become diff-able and auditable across runs.
 
 ---
 
@@ -78,6 +79,36 @@ bounded by `SDG_SKILL_MAX_REFLECT_ITERATIONS` (default 2).
   emission via Self-Refine prompting.
 - A Phase-0 failure mode is "rerun" (manual). A Phase-1 failure mode is
   "reflect" (automatic).
+
+---
+
+## ADR-004: specs.md is authored input; skills.md is generated output
+
+**Date:** 2026-05-06
+**Status:** Accepted
+
+### Context
+
+Phase 0 used `specs.md` to mean the generated prompt/skill artifact. That
+overloaded the CTO pivot vocabulary: the authored YAML `DatasetContract`
+needs its own stable name, and the generated LLM-facing prompt needs a
+different stable name.
+
+### Decision
+
+`specs.md` is the authored YAML `DatasetContract` template/contract supplied
+with `schema.sql`. `skills.md` is the generated, versioned, hash-bound
+LLM-facing prompt/skill artifact composed from `schema.sql + specs.md +
+domain packs`.
+
+### Consequences
+
+- Documentation must not use `specs.md` as the canonical name for the
+  generated prompt artifact.
+- Existing Phase-0 code paths and filenames that still write `specs.md` are
+  legacy compatibility details until the planned output rename lands.
+- Provenance distinguishes `spec_hash` (authored contract input) from
+  `skills_hash` (rendered prompt output).
 
 ---
 

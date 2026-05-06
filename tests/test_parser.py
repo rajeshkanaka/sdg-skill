@@ -29,7 +29,9 @@ def test_parses_library_schema_with_enum(schema_library):
     assert status is not None
     assert status.enum_name == "loan_status"
     table_check_count = sum(len(t.checks) for t in schema.tables)
-    inline_check_count = sum(1 for t in schema.tables for c in t.columns if c.inline_check)
+    inline_check_count = sum(
+        1 for t in schema.tables for c in t.columns if c.inline_check
+    )
     assert table_check_count + inline_check_count >= 4
 
 
@@ -39,7 +41,9 @@ def test_parses_delta_astra(schema_delta_astra):
     fk_count = sum(len(t.foreign_keys) for t in schema.tables)
     # Real-world schemas (like this one) put FKs in ALTER TABLE. We pick them up.
     assert fk_count >= 40
-    has_check = any(t.checks or any(c.inline_check for c in t.columns) for t in schema.tables)
+    has_check = any(
+        t.checks or any(c.inline_check for c in t.columns) for t in schema.tables
+    )
     assert has_check
 
 
@@ -88,7 +92,8 @@ def test_alter_table_foreign_keys_are_merged():
     posts = schema.table_by_name("posts")
     assert posts is not None
     assert any(
-        fk.parent_table == "users" and fk.columns == ("author_id",) for fk in posts.foreign_keys
+        fk.parent_table == "users" and fk.columns == ("author_id",)
+        for fk in posts.foreign_keys
     )
 
 
@@ -113,9 +118,9 @@ def test_topological_order_parents_before_children(schema_library):
     for table in ordered:
         for fk in table.foreign_keys:
             if fk.parent_table in pos:
-                assert pos[fk.parent_table] < pos[table.name], (
-                    f"{fk.parent_table} must come before {table.name}"
-                )
+                assert (
+                    pos[fk.parent_table] < pos[table.name]
+                ), f"{fk.parent_table} must come before {table.name}"
 
 
 def test_table_and_column_comments_attach(schema_toy):
@@ -145,7 +150,7 @@ def test_schema_hash_stable_across_whitespace():
 def test_multi_column_unique_extracted():
     """Regression: sqlglot puts UNIQUE(a,b) cols in node.this as a Schema —
     not as Column children. The naive ``find_all(exp.Column)`` walk returned
-    empty, producing ``UNIQUE ()`` in specs.md and breaking the demo."""
+    empty, producing ``UNIQUE ()`` in the rendered skills.md and breaking the demo."""
     sql = """
     CREATE TABLE roles (
         id UUID PRIMARY KEY,
@@ -223,7 +228,9 @@ def test_topo_orders_delta_astra_correctly(schema_delta_astra):
     # tblComments / tblMeasurements / tblAnnotations are all fan-in tables
     # that depend on tblUserMaster — they must come after it.
     for child in ("tblComments", "tblMeasurements", "tblAnnotations"):
-        assert pos[child] > pos["tblUserMaster"], f"{child} must come after tblUserMaster"
+        assert (
+            pos[child] > pos["tblUserMaster"]
+        ), f"{child} must come after tblUserMaster"
     # Cycle is real (tblCustOrganizations.iCreatedBy ⇄ tblUserMaster) —
     # the sort must surface at least one back-edge.
     assert len(back_edges) >= 1

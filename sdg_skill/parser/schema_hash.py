@@ -2,7 +2,7 @@
 
 We want two `schema.sql` files that differ only in whitespace, comments,
 or trailing semicolons to hash to the same value. This is the identity
-that gets baked into specs.md frontmatter as ``schema_hash``.
+that gets baked into skills.md frontmatter as ``schema_hash``.
 """
 
 from __future__ import annotations

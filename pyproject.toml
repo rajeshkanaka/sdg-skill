@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "sdg-skill"
 version = "0.1.0"
-description = "Read any schema.sql, write a portable AI skill (specs.md). Any LLM follows the skill to produce constraint-valid seed data."
+description = "Read schema.sql plus authored specs.md, write a portable AI skill (skills.md) that any LLM follows to produce constraint-valid seed data."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Proprietary" }
@@ -18,6 +18,7 @@ dependencies = [
     "sqlglot>=25.0",
     "faker>=25.0",
     "python-dotenv>=1.0",
+    "jsonschema>=4.26.0",
 ]
 
 [project.optional-dependencies]

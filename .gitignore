@@ -46,3 +46,6 @@ evals/runs/
 /specs[0-9]*.md
 /schema.sql
 /compose_meta.json
+
+# Auto-added by Claude Code log-user-prompt-v2
+user_prompt.md

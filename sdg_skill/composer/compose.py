@@ -1,7 +1,8 @@
-"""ParsedSchema → specs.md via Jinja2.
+"""ParsedSchema → skills.md via Jinja2.
 
 The deliverable. Everything else in this repo exists to make this function
-produce a portable AI skill from any PostgreSQL schema.
+produce a portable AI skill from any PostgreSQL schema and, after the
+contract pivot, an authored specs.md DatasetContract.
 
 Default row volumes follow a simple rule of thumb: small lookup-shaped
 tables (no FKs, ≤ 4 columns) get 5 rows; mid-tier tables get 50; tables
@@ -80,9 +81,9 @@ def compose(
     version: int = 1,
     now: datetime | None = None,
 ) -> tuple[str, dict[str, Any]]:
-    """Render a specs.md for ``schema``.
+    """Render a skills.md prompt artifact for ``schema``.
 
-    Returns ``(specs_md_text, meta)`` where ``meta`` carries the
+    Returns ``(skills_md_text, meta)`` where ``meta`` carries the
     schema/spec hashes, table count, row totals — to be folded into
     provenance.json by the caller.
     """

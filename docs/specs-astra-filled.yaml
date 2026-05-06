@@ -1,0 +1,306 @@
+# yaml-language-server: $schema=https://sdg-skill.io/schema/contract-v1.schema.json
+
+apiVersion: sdg-skill.io/v1
+kind: DatasetContract
+
+metadata:
+  name: delta-astra-staging
+  description: |
+    Synthetic seed data for Delta Astra — a construction management platform
+    where customer organizations run construction projects and use drones to
+    capture aerial imagery, 3D models, annotations, and on-site measurements.
+    All file URLs are Firebase Storage (delta-astra bucket). PII is fully
+    synthetic — no real names, PAN numbers, or phone numbers.
+  owner: delta-astra-platform-team
+  labels:
+    project: delta-astra
+    compliance: none
+
+requires:
+  india: "^1.0.0"   # Indian names, phone numbers, PIN codes, city localities
+
+spec:
+  schema_ref: ./schema.sql
+
+  defaults:
+    locale: en-IN
+    units:
+      distance: { unit: m }       # drone altitude, distance, speed in metres
+    date_window: ["2024-01-01", "2025-12-31"]
+    null_rate: 0.05
+    pii_policy: synthetic
+
+  # ─── Reusable value sets ───
+  reference_data:
+
+    # File extensions allowed by chk_tblFileMetadata_strFileType
+    file_extensions:
+      kind: enum
+      values: [mp4, mov, pdf, tif, tiff, obj, jpg, jpeg, png]
+
+    # Indian metros where the customer organizations and projects are based
+    indian_metros:
+      kind: enum
+      values: [Pune, Mumbai, Bangalore, Hyderabad, Delhi, Chennai, Ahmedabad, Kolkata]
+
+  # ─── Per-table directives ───
+  tables:
+
+    # ── Customer organizations (5 fictional construction companies) ──
+    tblCustOrganizations:
+      rows: 5
+      diversity:
+        - { kind: cover_all_values, column: strCustStatus }
+      columns:
+        strCustName:
+          generator: core.pattern
+          pattern: '[A-Z][a-z]{4,8} (Constructions|Infrastructure|Builders) Pvt Ltd'
+        strCity:        { generator: core.enum_ref, ref: indian_metros }
+        strCountry:     { generator: core.enum_ref, values: [India] }
+        strPinCode:     { generator: india.pin_code }
+        strCustStatus:
+          generator: core.enum_ref
+          values: [Active, Inactive]
+          distribution: { kind: weighted, weights: [0.85, 0.15] }
+
+    # ── Users across all organizations (Firebase-authenticated) ──
+    tblUserMaster:
+      rows: 30
+      diversity:
+        - { kind: cover_all_values, column: strUserStatus }
+      columns:
+        strFirebaseUid:  { generator: core.pattern, pattern: '[A-Za-z0-9]{28}' }
+        strFirstName:    { generator: india.first_name }
+        strLastName:     { generator: india.last_name }
+        strEmail:        { generator: core.pattern, pattern: '[a-z]+\.[a-z]+@(deltaastra|construct-co)\.in' }
+        strPhone:        { generator: india.phone_number }
+        strUserStatus:
+          generator: core.enum_ref
+          values: [Pending, Active, Inactive]
+          distribution: { kind: weighted, weights: [0.10, 0.80, 0.10] }
+        bIsRegistered:   { generator: core.boolean, distribution: { kind: bernoulli, mean: 0.85 } }
+
+    # ── User-role mappings (composite unique, framework-enforced) ──
+    tblUserRoles:
+      rows: 35    # ~30 users; ~5 with two roles
+
+    # ── Invitation tokens for new user onboarding ──
+    tblInvitationTokens:
+      rows: 10
+      columns:
+        strToken:        { generator: core.pattern, pattern: '[a-zA-Z0-9]{64}' }
+        dtExpiresAt:     { generator: core.datetime, window: { calendar_ref: gregorian, time_of_day: ["00:00", "23:59"], timezone: Asia/Kolkata } }
+        bIsUsed:         { generator: core.boolean, distribution: { kind: bernoulli, mean: 0.30 } }
+
+    # ── Construction projects ──
+    tblProjects:
+      rows: 12
+      columns:
+        strName:
+          generator: core.pattern
+          pattern: '[A-Z][a-z]{4,8} (Tower|Heights|Plaza|Park|Estate|Square|Residency)'
+        strCity:        { generator: core.enum_ref, ref: indian_metros }
+        strCountry:     { generator: core.enum_ref, values: [India] }
+        strPinCode:     { generator: india.pin_code }
+        strStatus:
+          generator: core.enum_ref
+          values: [Active, Inactive]
+          distribution: { kind: weighted, weights: [0.90, 0.10] }
+
+    # ── Drone flight requests (CHECK: Cancelled ⇒ cancellation_comments populated) ──
+    tblDroneFlightRequests:
+      rows: 60
+      columns:
+        dtScheduledDate: { generator: core.date, window: ["2024-06-01", "2025-12-31"] }
+        strStatus:
+          generator: core.enum_ref
+          values: [Submitted, InProgress, Complete, Cancelled]
+          distribution: { kind: weighted, weights: [0.15, 0.20, 0.55, 0.10] }
+      cross_column_rules:
+        # Enforces CHECK chk_dfr_cancel_comments
+        - when: { column: strStatus, eq: Cancelled }
+          then: { column: strCancellationComments, populated: true }
+
+    # ── Drone flights (one per Complete request; ~85% of all requests) ──
+    tblDroneFlights:
+      rows: 50
+      columns:
+        dtDateOfFlight:        { generator: core.date, window: ["2024-06-01", "2025-12-31"] }
+        strDuration:           { generator: core.pattern, pattern: '[0-9]{1,2} (minutes|hours)' }
+        fDistance:
+          generator: core.number
+          minimum: 100
+          maximum: 5000
+          distribution: { kind: log_normal, mean_log: 7, stddev_log: 0.8 }
+          unit: m
+        iNumImagesCaptured:
+          generator: core.number
+          minimum: 50
+          maximum: 800
+          distribution: { kind: log_normal, mean_log: 5.5, stddev_log: 0.7 }
+        fMaxAltitude:                                    # DGCA legal limit ~120m AGL
+          generator: core.number
+          minimum: 30
+          maximum: 120
+          distribution: { kind: normal, mean: 80, stddev: 20 }
+          unit: m
+        fMaxSpeed:
+          generator: core.number
+          minimum: 5
+          maximum: 25
+          distribution: { kind: normal, mean: 12, stddev: 4 }
+          unit: m
+        bObstacleAvoidance:    { generator: core.boolean, distribution: { kind: bernoulli, mean: 0.95 } }
+
+    # ── 2D orthomosaic images (typically 2 per flight) ──
+    tblOrthomosaicImages:
+      rows: 100
+      columns:
+        strFileUrl:
+          generator: core.pattern
+          pattern: 'https://firebasestorage\.googleapis\.com/v0/b/delta-astra/o/ortho_[a-z0-9]{8}\.tif'
+        strThumbnailUrl:
+          generator: core.pattern
+          pattern: 'https://firebasestorage\.googleapis\.com/v0/b/delta-astra/o/thumb_[a-z0-9]{8}\.png'
+        iFileSizeBytes:                                  # 5 MB to 500 MB
+          generator: core.number
+          minimum: 5000000
+          maximum: 500000000
+          distribution: { kind: log_normal, mean_log: 17, stddev_log: 1.0 }
+
+    # ── 3D models (typically 1 per flight) ──
+    tblThreeDModels:
+      rows: 50
+      columns:
+        strFileUrl:
+          generator: core.pattern
+          pattern: 'https://firebasestorage\.googleapis\.com/v0/b/delta-astra/o/model_[a-z0-9]{8}\.obj'
+        strThumbnailUrl:
+          generator: core.pattern
+          pattern: 'https://firebasestorage\.googleapis\.com/v0/b/delta-astra/o/thumb_[a-z0-9]{8}\.png'
+        iFileSizeBytes:                                  # 50 MB to 2 GB
+          generator: core.number
+          minimum: 50000000
+          maximum: 2000000000
+          distribution: { kind: log_normal, mean_log: 19, stddev_log: 1.0 }
+
+    # ── Annotations (XOR: parent is exactly one of orthomosaic OR 3D model) ──
+    tblAnnotations:
+      rows: 250
+      columns:
+        fXCoord:        { generator: core.number, minimum: -180.0, maximum: 180.0 }
+        fYCoord:        { generator: core.number, minimum: -90.0,  maximum: 90.0 }
+        fZCoord:        { generator: core.number, minimum: 0.0, maximum: 200.0, null_rate: 0.50 }   # 50% are 2D
+        strLabel:
+          generator: core.pattern
+          pattern: '(Crack|Damage|Beam|Column|Slab|Rebar|Defect) [A-Z][0-9]{1,2}'
+      cross_column_rules:
+        # Enforces CHECK chk_annotation_parent
+        - when: { column: iFKOrthomosaicImageId, populated: true }
+          then: { column: iFKThreeDModelId, is_null: true }
+        - when: { column: iFKThreeDModelId, populated: true }
+          then: { column: iFKOrthomosaicImageId, is_null: true }
+
+    # ── Comments on annotations ──
+    tblComments:
+      rows: 500
+      columns:
+        strComment:
+          generator: core.text
+          minimum: 30      # min characters
+          maximum: 200     # max characters
+
+    # ── Measurements (XOR same as annotations; type ↔ unit must match) ──
+    tblMeasurements:
+      rows: 150
+      columns:
+        strType:        { generator: core.enum_ref, values: [Distance, Area, Volume] }
+        fValue:
+          generator: core.number
+          minimum: 0.5
+          maximum: 1000
+          distribution: { kind: log_normal, mean_log: 3, stddev_log: 1.5 }
+        strUnit:        { generator: core.enum_ref, values: ["m", "m²", "m³"] }
+        strCoordinatesJson:
+          generator: core.json
+          shape: 'array of [x,y,z] coordinate triples; minimum 2 points, maximum 50'
+      cross_column_rules:
+        # Type-unit consistency
+        - when: { column: strType, eq: Distance }
+          then: { column: strUnit, eq: "m" }
+        - when: { column: strType, eq: Area }
+          then: { column: strUnit, eq: "m²" }
+        - when: { column: strType, eq: Volume }
+          then: { column: strUnit, eq: "m³" }
+        # XOR parent (same pattern as tblAnnotations)
+        - when: { column: iFKOrthomosaicImageId, populated: true }
+          then: { column: iFKThreeDModelId, is_null: true }
+        - when: { column: iFKThreeDModelId, populated: true }
+          then: { column: iFKOrthomosaicImageId, is_null: true }
+
+    # ── PDF inspection reports (typically 2 per project) ──
+    tblReports:
+      rows: 24
+      columns:
+        strName:
+          generator: core.pattern
+          pattern: '[A-Z][a-z]{4,8} Site Inspection Report Q[1-4] 202[45]'
+        strFileUrl:
+          generator: core.pattern
+          pattern: 'https://firebasestorage\.googleapis\.com/v0/b/delta-astra/o/report_[a-z0-9]{8}\.pdf'
+        iFileSizeBytes:                                  # 500 KB to 50 MB
+          generator: core.number
+          minimum: 500000
+          maximum: 50000000
+
+    # ── Firebase Storage file registry (DDL has CHECKs on URL prefix and file type) ──
+    tblFileMetadata:
+      rows: 80
+      columns:
+        strFileName:
+          generator: core.pattern
+          pattern: '[a-z0-9_]{8,32}\.(jpg|png|pdf|mp4|tif|obj)'
+        strFileUrl:                                      # Enforces chk_tblFileMetadata_strFileUrl_domain
+          generator: core.pattern
+          pattern: 'https://(firebasestorage|storage)\.googleapis\.com/v0/b/delta-astra/o/[a-z0-9_]{8,32}\.[a-z]{3,4}'
+        strFileType:                                     # Enforces chk_tblFileMetadata_strFileType
+          generator: core.enum_ref
+          ref: file_extensions
+        iFileSizeBytes:
+          generator: core.number
+          minimum: 1000
+          maximum: 2000000000
+        strModule:
+          generator: core.enum_ref
+          values: [drone_flight, project, annotation, report, user_avatar]
+
+  # ─── Cross-table cardinalities ───
+  relationships:
+    - { kind: rows_per_parent, child: tblUserMaster,          parent: tblCustOrganizations,  mean: 6.0,  distribution: poisson }
+    - { kind: rows_per_parent, child: tblProjects,            parent: tblCustOrganizations,  mean: 2.4,  distribution: poisson }
+    - { kind: rows_per_parent, child: tblDroneFlightRequests, parent: tblProjects,           mean: 5.0,  distribution: poisson }
+    - { kind: rows_per_parent, child: tblDroneFlights,        parent: tblDroneFlightRequests, mean: 0.85, distribution: bernoulli }   # ~15% never flown
+    - { kind: rows_per_parent, child: tblOrthomosaicImages,   parent: tblDroneFlights,       mean: 2.0,  distribution: poisson }
+    - { kind: rows_per_parent, child: tblThreeDModels,        parent: tblDroneFlights,       mean: 1.0,  distribution: bernoulli }
+    - { kind: rows_per_parent, child: tblComments,            parent: tblAnnotations,        mean: 2.0,  distribution: poisson }
+    - { kind: rows_per_parent, child: tblReports,             parent: tblProjects,           mean: 2.0,  distribution: poisson }
+
+  # ─── Dataset-level validators ───
+  validators:
+    # Foreign-key integrity (the main FK chains)
+    - { kind: core.foreign_key, params: { fk: tblUserMaster.iFKCustOrganizationId,         ref: tblCustOrganizations.iPKCustOrganizationId } }
+    - { kind: core.foreign_key, params: { fk: tblProjects.iFKCustOrganizationId,           ref: tblCustOrganizations.iPKCustOrganizationId } }
+    - { kind: core.foreign_key, params: { fk: tblDroneFlights.iFKDroneFlightRequestId,     ref: tblDroneFlightRequests.iPKDroneFlightRequestId } }
+    # Composite uniqueness on user-role mappings
+    - { kind: core.unique_across, params: { columns: [tblUserRoles.iFKUserMasterId, tblUserRoles.iFKRoleMasterId] } }
+    # XOR parent constraints, dataset-level
+    - { kind: core.exactly_one_populated, params: { columns: [tblAnnotations.iFKOrthomosaicImageId, tblAnnotations.iFKThreeDModelId] } }
+    - { kind: core.exactly_one_populated, params: { columns: [tblMeasurements.iFKOrthomosaicImageId, tblMeasurements.iFKThreeDModelId] } }
+
+  # ─── Hard "do not invent" rules surfaced verbatim to the LLM ───
+  banned:
+    - "Real Indian names from celebrities, politicians, sportspeople, or any public figure"
+    - "Real PAN numbers, real Aadhaar numbers, real phone numbers from any breach"
+    - "Real construction company names (e.g., L&T, DLF, Godrej, Tata, Shapoorji Pallonji, Sobha)"
+    - "Real Firebase project IDs other than 'delta-astra'"
+    - "Coordinates pointing to real, identifiable construction sites"

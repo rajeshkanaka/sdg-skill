@@ -89,7 +89,7 @@
   - Acceptance: Same DDL with different whitespace → same hash.
   - (deps: T13)
 
-### Composer (specs.md — the deliverable)
+### Composer (skills.md — the generated LLM skill)
 
 - [ ] **T15** Write `prompts/base_template.md.j2` (Jinja2). Encodes the §5
   contract from PLAN.md exactly: frontmatter + §0–§6 (with §6's concrete
@@ -126,7 +126,7 @@
 - [ ] **T20** Implement gates G01–G08 in `sdg_skill/validator/gates.py` (pure Python; pandas optional, dict+set core).
   - Acceptance: T19 green.
   - (deps: T19)
-- [ ] **T21** Tests for `G09 skill_well_formed` (validates a specs.md against PLAN.md §5).
+- [ ] **T21** Tests for `G09 skill_well_formed` (validates generated `skills.md` against PLAN.md §5).
   - Acceptance: Missing frontmatter / missing section → fails. Valid file → passes.
   - (deps: T17)
 - [ ] **T22** Implement `G09 skill_well_formed`.
@@ -215,7 +215,7 @@
   - (deps: T35)
 - [ ] **T37** Live run with Vertex Gemini against Delta Astra schema.
   - Acceptance: green `validation_report.json`; cost < $1.00; e2e < 6 min;
-    artefacts committed to `docs/demos/2026-04-29-delta-astra/` (specs.md,
+    artefacts committed to `docs/demos/2026-04-29-delta-astra/` (`skills.md`,
     manifest, provenance, validation_report, eval.json — **not** raw CSVs).
   - (deps: T36, T30, T30a)
 - [ ] **T37a** Backup-plan rehearsal: replay the committed `docs/demos/`
@@ -283,7 +283,8 @@ T37–T38 only. Eval framework can land Phase 1.
 - **Determinism caveat.** Within-provider deterministic via temperature=0 +
   model_version recording. Cross-provider promise is *gate-equivalence*, not
   byte-equivalence.
-- **Don't over-prompt.** specs.md describes constraints + acceptance + format —
-  it does not re-teach SQL or DDL semantics.
-- **Skill identity = `(version, prompt_template_version, schema_hash)`.** Any
-  change bumps `version` in specs.md frontmatter.
+- **Don't over-prompt.** `skills.md` describes constraints + acceptance + format —
+  it does not re-teach SQL or DDL semantics. The authored `specs.md` contract
+  carries domain-specific intent.
+- **Skill identity = `(version, prompt_template_version, schema_hash, spec_hash, skills_hash)`.** Any
+  change bumps `version` in `skills.md` frontmatter.

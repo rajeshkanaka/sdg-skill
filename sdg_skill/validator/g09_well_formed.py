@@ -1,6 +1,6 @@
 """Gate G09: skill_well_formed.
 
-Validates that a specs.md file conforms to the contract pinned in
+Validates that a generated skills.md file conforms to the prompt artifact pinned in
 PLAN.md §5: required frontmatter keys, required §0–§6 headings, no
 free-floating prose between sections, no leftover Jinja markers.
 """
@@ -65,11 +65,17 @@ def check(specs_md: str) -> CheckResult:
                 if key not in fm:
                     failures.append(f"frontmatter missing key: {key}")
             schema_hash = fm.get("schema_hash") or ""
-            if not isinstance(schema_hash, str) or not _SCHEMA_HASH_RE.match(schema_hash):
-                failures.append("frontmatter.schema_hash must match 'sha256:[0-9a-f]{64}'")
+            if not isinstance(schema_hash, str) or not _SCHEMA_HASH_RE.match(
+                schema_hash
+            ):
+                failures.append(
+                    "frontmatter.schema_hash must match 'sha256:[0-9a-f]{64}'"
+                )
             allowed = fm.get("allowed_providers") or []
             if not isinstance(allowed, list) or not allowed:
-                failures.append("frontmatter.allowed_providers must be a non-empty list")
+                failures.append(
+                    "frontmatter.allowed_providers must be a non-empty list"
+                )
         except yaml.YAMLError as exc:
             failures.append(f"frontmatter is not valid YAML: {exc}")
 
@@ -81,7 +87,9 @@ def check(specs_md: str) -> CheckResult:
 
     leftover = _JINJA_LEFTOVER_RE.search(specs_md)
     if leftover:
-        failures.append(f"leftover Jinja syntax at offset {leftover.start()}: {leftover.group(0)}")
+        failures.append(
+            f"leftover Jinja syntax at offset {leftover.start()}: {leftover.group(0)}"
+        )
 
     metrics["bytes"] = len(specs_md.encode("utf-8"))
 

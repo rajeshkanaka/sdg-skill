@@ -1,4 +1,4 @@
-"""sdg-skill: read any schema.sql, write a portable AI skill (specs.md)."""
+"""sdg-skill: compose authored specs.md contracts into portable skills.md prompts."""
 
 from __future__ import annotations
 

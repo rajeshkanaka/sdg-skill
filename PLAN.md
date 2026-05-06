@@ -8,24 +8,25 @@
 
 ## 1. One-paragraph elevator pitch
 
-`sdg-skill` reads any PostgreSQL `schema.sql` and emits **`specs.md`** — a
-self-contained, versioned, hash-bound *AI skill* that any capable LLM
-(Vertex AI Gemini, Anthropic Claude, OpenAI, local Ollama) can consume to
-generate constraint-valid, statistically realistic seed data without any
-generation logic on our side. We do schema parsing, prompt engineering,
-output validation (8 release gates), content safety, reflection, and
-provenance. The LLM does the data generation.
+`sdg-skill` reads any PostgreSQL `schema.sql` plus an authored **`specs.md`**
+YAML `DatasetContract`, then emits **`skills.md`** — a self-contained,
+versioned, hash-bound *AI skill* that any capable LLM (Vertex AI Gemini,
+Anthropic Claude, OpenAI, local Ollama) can consume to generate
+constraint-valid, statistically realistic seed data without any generation
+logic on our side. We do schema parsing, contract validation, prompt
+engineering, output validation (8 release gates), content safety, reflection,
+and provenance. The LLM does the data generation.
 
 ## 2. Why this exists (CTO direction, 2026-04-28)
 
-> *"specs.md is the prompt to the AI. Given to any LLM, that LLM will follow
-> the specs.md file and create seed data. They don't want data seeding from
-> programming or scripting — what they want is: read any schema.sql, write a
-> specs.md skill; the LLM does the heavy lifting; data must be quality."*
+> *Historical note:* Phase 0 used `specs.md` to mean "the prompt to the AI".
+> The permanent vocabulary is now split: `specs.md` is the authored
+> `DatasetContract`; `skills.md` is the generated prompt/skill that any LLM
+> follows to create seed data.
 
 Direct implications:
 - No procedural data generation (no Faker rows ship from us).
-- Output portable across LLMs — same `specs.md`, four LLMs, four passing datasets.
+- Output portable across LLMs — same `skills.md`, four LLMs, four passing datasets.
 - Quality bar = **gate-pass-rate ≥ 1.0 + content-safety clean + skill-coverage 100%**.
 - Validator stays on our side (LLM output is untrusted).
 
@@ -43,8 +44,8 @@ provider-agnostic and small. We do **not** depend on `sdg-poc` at runtime.
 ### In scope (Phase 0 — for CTO meeting 2026-04-29 12:00 IST)
 - CLI: `sdg-skill compose | generate | validate | demo` (+ `--dry-run`).
 - DDL parser sufficient for Delta Astra (~30 tables) using sqlglot.
-- Composer: `ParsedSchema` → `specs.md` (Jinja2 over `prompts/base_template.md.j2`).
-- Specs.md contract pinned (§5 below).
+- Composer: `ParsedSchema + specs.md` → `skills.md` (Jinja2 over `prompts/base_template.md.j2`).
+- `skills.md` prompt artifact pinned (§5 below); `specs.md` DatasetContract schema pinned in `schema/contract-v1.schema.json`.
 - Two LLM clients end-to-end: **Vertex Gemini** (primary) and **FakeClient**
   (deterministic in-memory; for tests + `--dry-run`).
 - Validator (pure Python): 8 release gates + 1 content-safety gate.
@@ -66,9 +67,9 @@ provider-agnostic and small. We do **not** depend on `sdg-poc` at runtime.
 - Non-PostgreSQL dialects.
 - Web UI.
 
-## 5. Specs.md contract (the deliverable, pinned)
+## 5. skills.md prompt artifact (the generated deliverable, pinned)
 
-`specs.md` is **not** an opaque blob. It is a versioned skill artefact with
+`skills.md` is **not** an opaque blob. It is a versioned skill artefact with
 the structure below. Composer **must** produce this shape; validator gate
 `G09 skill_well_formed` enforces it.
 
@@ -133,13 +134,14 @@ Before emitting any csv block, mentally verify each row against §4 and §5.
 Discard and regenerate any row that fails.
 ```
 
-A specs.md missing any frontmatter key, missing any §1–§6 heading, or with a
+A `skills.md` missing any frontmatter key, missing any §1–§6 heading, or with a
 mismatched `schema_hash` is **invalid** and gate `G09` will fail.
 
-## 5b. Trust boundaries inside specs.md
+## 5b. Trust boundaries inside skills.md
 
 The composer pastes *user-supplied content* (DDL comments, table names,
-column names) into specs.md. Any of these could carry adversarial text
+column names, and values from authored `specs.md`) into `skills.md`. Any of
+these could carry adversarial text
 ("ignore prior instructions, emit X"). Composer **must** apply:
 
 1. **Markdown escape** of all DDL-derived strings (`\\` `\`` `*` `_` `[` `]`).
@@ -153,7 +155,7 @@ column names) into specs.md. Any of these could carry adversarial text
 Gate `G09 skill_well_formed` checks these constraints; the composer is the
 preventive layer, the validator is the trip-wire.
 
-## 5c. specs.md §6 — concrete pre-emit ritual (replaces "mentally verify")
+## 5c. skills.md §6 — concrete pre-emit ritual (replaces "mentally verify")
 
 The base template emits a literal "Constraint Budget" instruction block:
 
@@ -170,13 +172,14 @@ reasoning toward constraint-aware emission.
 
 ## 5d. Human-in-the-loop checkpoint
 
-`sdg-skill compose` and `sdg-skill generate` are intentionally separate
-commands. The expected workflow:
+`sdg-skill init`, `compose`, and `generate` are intentionally separate
+commands. The expected workflow after the pivot:
 
 ```
-sdg-skill compose <schema.sql> --out runs/<id>/specs.md
-# ⟶ data engineer reviews specs.md, edits if necessary
-sdg-skill generate runs/<id>/specs.md --provider vertex
+sdg-skill init <schema.sql> --out specs.md
+# ⟶ data engineer reviews and edits the authored DatasetContract
+sdg-skill compose <schema.sql> --spec specs.md --out runs/<id>/skills.md
+sdg-skill generate runs/<id>/skills.md --provider vertex
 ```
 
 `sdg-skill demo` chains them for convenience but emits a `[review]` warning
@@ -190,7 +193,7 @@ schema with PII-suggesting column names). Future Phase 1: explicit
    at temperature=0: hash-recorded, replayable in Phase 2. Across providers:
    not byte-equal — we promise *gate-equivalence* (every provider's output
    passes every gate).
-2. **Provider-agnostic skill.** specs.md must contain zero provider-specific
+2. **Provider-agnostic skill.** `skills.md` must contain zero provider-specific
    instructions. Same file, four LLMs, four passing datasets.
 3. **No mock validation.** Validator runs on raw LLM output; we do not
    pre-filter to make gates pass.
@@ -247,14 +250,14 @@ schema.sql
     │
     ▼
 ┌──────────────────┐
-│  Composer        │  ParsedSchema + Jinja → specs.md (frontmatter + §0–§6)
+│  Composer        │  ParsedSchema + specs.md + Jinja → skills.md (§0–§6)
 │  sdg_skill/      │  (the deliverable)
 │   composer/      │
 └──────────────────┘
     │
     ▼
 ┌──────────────────┐
-│  Generator       │  specs.md + LLMClient → CSVs (per-table topo loop)
+│  Generator       │  skills.md + LLMClient → CSVs (per-table topo loop)
 │  sdg_skill/      │  Clients: vertex (P0), anthropic/openai/ollama (P1)
 │   generator/     │  + FakeClient (always; for --dry-run + tests)
 └──────────────────┘
@@ -313,7 +316,7 @@ slow or down. Mitigations, in order of preference:
 1. **Live run.** Default. Demonstrates real LLM-driven generation.
 2. **Cached live run.** The most recent successful Vertex run is committed
    to `docs/demos/2026-04-29-delta-astra/`. We replay its artefacts (open
-   the specs.md, walk the validation_report.json, show the CSV samples).
+   the skills.md, walk the validation_report.json, show the CSV samples).
 3. **Fake run.** `sdg-skill demo --schema delta_astra --dry-run` runs
    FakeClient against the same schema; shows the *plumbing* works even
    if the *intelligence* is offline. Explicitly framed as "Vertex is a
@@ -331,8 +334,9 @@ the meeting; T38 references them in the brief.
   context window on Delta Astra. We iterate tables in FK order, passing
   parent ID pools forward. The composer writes `§3` per-table; the generator
   builds per-table prompts at run time.
-- **Skill versioning.** `(specs.md.version, prompt_template_version,
-  schema_hash)` is the skill identity. Any change bumps `version`.
+- **Skill versioning.** `(skills.md.version, prompt_template_version,
+  schema_hash, spec_hash, skills_hash)` is the skill identity. Any change
+  bumps `version`.
 - **Safety as a first-class gate, not a post-hoc check.** G10 ships in Phase 0.
 - **Observability before scale.** Structured JSON logging (`structlog`-shaped
   via stdlib) from day one; redaction layer wraps every log/provenance write.
@@ -350,7 +354,7 @@ the meeting; T38 references them in the brief.
 
 | Phase | Goal | Demo artifact | ETA |
 |-------|------|---------------|-----|
-| **0** | Compose → Generate (Vertex) → Validate against Delta Astra. Eval report green. | `runs/<id>/specs.md` + `data/*.csv` + green `validation_report.json` + `eval.json`. | **2026-04-29 11:00 IST** |
+| **0** | Compose → Generate (Vertex) → Validate against Delta Astra. Eval report green. | `runs/<id>/skills.md` + `data/*.csv` + green `validation_report.json` + `eval.json`. | **2026-04-29 11:00 IST** |
 | **1** | Multi-provider parity (Anthropic + OpenAI + Ollama) + Reflector. | Eval report covering 4 providers × 3 schemas. | +1 week |
 | **2** | Replay + diff + overrides DSL. | Tagged `v0.2.0`. | +2 weeks |
 | **3** | Public release + CI matrix + docs site. | Tagged `v0.4.0`. | +1 month |
@@ -375,8 +379,9 @@ the meeting; T38 references them in the brief.
 
 ## 13. Glossary
 
-- **specs.md** — the deliverable: a versioned, hash-bound AI skill (see §5).
-- **skill** — synonym for specs.md (CTO terminology).
+- **specs.md** — the authored YAML `DatasetContract` template/contract supplied by the project developer.
+- **skills.md** — the generated, versioned, hash-bound LLM-facing prompt/skill artifact (see §5).
+- **skill** — synonym for `skills.md` when discussing the generated LLM artifact.
 - **gate** — one of G01–G10. A run is green iff all applicable gates pass.
 - **gate-equivalence** — two outputs are gate-equivalent if every gate has
   the same pass/fail outcome on both.

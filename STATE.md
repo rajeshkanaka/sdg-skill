@@ -11,50 +11,41 @@
 
 | Field | Value |
 |-------|-------|
-| **Phase** | 0 — POC for CTO meeting 2026-04-29 12:00 IST. **COMPOSE PATH SHIPPED + DEMO-FIX ROUND DONE.** |
-| **Active task** | Paused mid-session for break. Resume by reading the **paused work** subsection below before doing anything else. |
-| **Branch** | `main` (uncommitted changes — see paused work) |
-| **Last commit** | `5bf18e5` (T34+: silence sqlglot stderr + inline UNIQUE) — **uncommitted demo-fix work sits on top** |
-| **Last action** | Two-round principal review verified, then a real LLM demo against Delta Astra found 3 demo-blockers (broken topo on cycles, empty UNIQUE rendering, prompt insufficient for AI-first quality). All three fixed in a follow-up round: cycle-aware topo with min-unmet-deps tiebreak + back-edge tracking, robust 4-fallback UNIQUE column extractor, principal-grade prompt rewrite. **Tests: 65 passing (was 56). Real Delta Astra render is demo-ready: tblCustOrganizations + tblUserMaster lead the topo with cycle markers, tblAnnotations now at position 14 instead of 1, UNIQUE renders as `(iFKUserMasterId, iFKRoleMasterId)`. G09 still PASS at 27289 bytes. Then started a flow diagram (excalidraw) — JSON valid, render hit a chromium timeout unrelated to content.** |
-| **Next action** | (a) Commit the demo-fix round. Proposed message: `Tdemo-fix: cycle-aware topo + multi-col UNIQUE + AI-first prompt rewrite`. 8 modified files (parser/types.py, parser/schema_parser.py, composer/compose.py, prompts/base_template.md.j2, validator/g09_well_formed.py, tests/test_parser.py, tests/test_composer.py, tests/test_g09_well_formed.py). DO NOT commit `compose_meta.json`, `schema.sql`, `specs.md` in repo root — those are leftover demo artifacts. (b) Address the open design question logged below in **paused work**. (c) Resume the flow diagram once the playwright/chromium environment is happy. |
-| **Blockers** | None for the compose path — all green. The diagram render is blocked by a playwright timeout (probably needs `uv run playwright install chromium` re-run in `.claude/skills/excalidraw-diagram-skill/references/`). |
-| **Decision log** | ADR-001 specs.md contract, ADR-002 Vertex Gemini Flash 2.5 + temp=0, ADR-003 reflector deferred to P1. See `docs/decisions.md`. |
+| **Phase** | 0 — POC for CTO meeting 2026-04-29 12:00 IST. **COMPOSE PATH SHIPPED + DEMO-FIX MERGED + PIVOT PLAN WRITTEN + VOCABULARY CORRECTION IN PROGRESS.** |
+| **Active task** | Correct pivot vocabulary before CTO review: `specs.md` is the authored YAML `DatasetContract`; `skills.md` is the generated LLM-facing prompt/skill. After sign-off: start Phase A T49 (contract loader tests). |
+| **Branch** | `main` (dirty — uncommitted docs/schema vocabulary updates; do not commit unless requested) |
+| **Last commit** | `04ab44b` — `Tdemo-fix: cycle-aware topo + multi-col UNIQUE + AI-first prompt rewrite` (11 files, +1139/-115). Tests 65/65 green, ruff clean. |
+| **Last action** | Began correcting repo vocabulary so `specs.md` means the authored YAML contract and `skills.md` means the generated LLM prompt/skill. |
+| **Next action** | Validate the vocabulary edits, then show CTO `docs/plans/CONTRACT-v1.md` with the corrected script and get sign-off on the seven open questions in §14. |
+| **Blockers** | None. Plan is committable (no destructive operations); awaiting human sign-off on grammar/scope decisions. |
+| **Decision log** | ADR-001 legacy generated prompt structure, ADR-002 Vertex Gemini Flash 2.5 + temp=0, ADR-003 reflector deferred to P1, ADR-004 accepted vocabulary correction: `specs.md` authored input + `skills.md` generated output. **ADR-005 (proposed): domain pack mechanism (see CONTRACT-v1.md §6)**. |
 
-## Paused work — read this when resuming
+## Canonical references for the CTO meeting (2026-04-29 12:00 IST)
 
-### 1. Uncommitted demo-fix changes (the demo-blocker round)
-Files modified, all tests green (`uv run pytest -q` → 65 passed):
-- `sdg_skill/parser/types.py` — added `topological_order_with_back_edges()`. Algorithm: Kahn's BFS; on cycle, pick the table with fewest unmet deps (alphabetical tiebreak), mark its still-unmet FKs as back-edges, emit it. Generic — works for any cycle topology, not Delta-Astra-specific.
-- `sdg_skill/parser/schema_parser.py` — added `_extract_unique_cols()` with 4 fallback strategies (sqlglot's `node.this.expressions` → `node.expressions` → Identifier walk → regex on rendered SQL). Empty UNIQUEs are now skipped instead of rendered as `()`.
-- `sdg_skill/composer/compose.py` — uses the new topo method, builds `back_edge_index` keyed by `(child, fk_columns_tuple, parent)`, passes `back_edges`, `cyclic_tables`, `has_cycles` to template; meta gets `back_edge_count` + `back_edges` list.
-- `prompts/base_template.md.j2` — full rewrite of §0 through §6. Highlights: §0 self-sufficiency directive, §1 worked example with budget+csv pair + `cycle:` family, §3 cycle banner + per-table `*(participates in a cycle — see §4.1)*` annotation + `[⚠ cycle-FK]` FK marker, §4 ten-rule quality bar with cycle-FK NULL/self-ref bootstrap exception, UUID stability, ISO-8601 dates, banned-list, §5 nine-row failure-recovery decision table covering refusal, prose-leak, fence-wrap, mid-stream-stop, prompt-injection, contradictions, §6 hard stop directive. Section names changed from `§5 Negative constraints / §6 Pre-emit ritual` to `§5 Failure recovery / §6 Emission protocol`.
-- `sdg_skill/validator/g09_well_formed.py` — required-headings tuple updated to match new §5/§6 names.
-- `tests/test_parser.py` — added 5 regression tests: multi-col UNIQUE extraction, named multi-col UNIQUE, two-table cycle back-edge resolution, Delta Astra topo correctness (tblAnnotations after parents), DAG schemas have empty back_edges.
-- `tests/test_composer.py` — added 4 tests: cycle markers reach specs.md, no cycle markers in DAGs, UNIQUE columns render in specs.md, end-to-end Delta Astra topo signal.
-- `tests/test_g09_well_formed.py` — heading-name updates (§5/§6 renamed).
+| Document | Purpose | First-read |
+|---|---|---|
+| **`docs/plans/CONTRACT-v1.md`** | Universal-contract pivot plan with two-round principal-architect reflection | Start at "How to read this document" block + §1 + §4.4 + §14 |
+| `docs/plans/CONTRACT-v1-arch.md` | Implementation phasing companion: T49–T70 task IDs, file inventory, risk matrix | After CTO buy-in on the canonical plan |
+| `docs/sdg-skill-flow.excalidraw` | Today's pipeline (pre-pivot) flow diagram. JSON valid; PNG render pending chromium env fix | Optional visual aid for the demo |
+| `docs/decisions.md` | ADR log; ADR-004 (pivot) + ADR-005 (domain packs) to be appended after sign-off | Audit trail |
 
-Demo artifact (do NOT commit): `/tmp/delta_specs.md` (27289 bytes, G09 PASS, can be pasted into Claude/ChatGPT/Gemini for the CTO demo).
+## Recent session log (committed work)
 
-### 2. Open design question (asked just before the break)
-The user observed that when specs.md is given to different LLMs, the **output presentation** varies wildly: some dump CSV inline (ugly), GPT-5-class models return a polished markdown reply with `sandbox:/mnt/data/...` download links + a one-line validation summary. They asked: *should we enforce that beautiful UX in specs.md as a contract?*
+### Demo-fix round — landed in `04ab44b`
+Three demo-blockers found in a real LLM test against Delta Astra, all fixed:
+1. Topological sort broke on FK cycles (tblAnnotations was emitted first despite 4 unmet FKs). Replaced with cycle-aware topo: Kahn's BFS + min-unmet-deps tiebreak + back-edge tracking. Generic, not schema-specific.
+2. `UNIQUE (a, b)` rendered as `()` because sqlglot puts columns in `node.this` as a Schema node. Added 4-fallback `_extract_unique_cols()` extractor; empty UNIQUEs are skipped.
+3. Prompt was insufficient for AI-first quality. Full rewrite of `prompts/base_template.md.j2`: §0 self-sufficiency, §1 worked example with `cycle:` budget family, §3 cycle banner + per-table cycle markers + ⚠ cycle-FK FK markers, §4 ten-rule quality bar with explicit cycle-FK bootstrap, §5 nine-row failure-recovery decision table, §6 hard stop directive. Renamed §5/§6 from `Negative constraints/Pre-emit ritual` to `Failure recovery/Emission protocol`.
 
-**Answer to give them when they resume** (principal-grade reasoning, did not deliver yet):
-- **No, do not enforce file-link UX in specs.md.** The `sandbox:/mnt/data/...` shape is ChatGPT-specific (code interpreter). Claude and Gemini cannot save files; mandating that contract makes them hallucinate fake download links — worst possible UX.
-- **Also no on validation summaries.** LLMs lie about row counts. We cannot verify "Validated: 16 tables, 660 rows" without re-validating, so emitting it from the LLM is anti-AI-first (we'd be trusting the LLM where determinism is cheap).
-- **The right move is a `sdg-skill harvest` post-processor.** Read raw LLM stdout, split on `csv table=<name>` markers, write one .csv per table, zip them, run G09/G10/G* validators deterministically, emit the polished markdown summary with real counts. This gives every LLM (Claude/Gemini/GPT/Llama) the same beautiful UX — without the LLM having to fake it.
-- This keeps specs.md cross-LLM portable (the AI-first promise) and moves presentation polish into our deterministic code. The diagram in `docs/sdg-skill-flow.excalidraw` should grow a "Harvest" stage between "LLM stdout" and "seed CSV bundle" once this is decided.
+Tests: 65 passing (up from 56). Real Delta Astra render is demo-ready — `/tmp/delta_specs.md`, 27289 bytes, G09 PASS. tblCustOrganizations + tblUserMaster lead the topo with cycle markers; tblAnnotations now at position 14 (was 1); UNIQUE renders as `(iFKUserMasterId, iFKRoleMasterId)`.
 
-### 3. In-progress flow diagram
-- File: `docs/sdg-skill-flow.excalidraw` (JSON is valid — `python3 -c "import json; json.load(open(...))"` passes).
-- Three zones complete: **A** schema.sql + parser + topo + composer (left column), **B** specs.md HERO showing §0–§6 with section-purpose colors (center), **C** four LLMs (Claude/Gemini/GPT/Llama) fanning into a shared `LLM stdout` evidence artifact (right).
-- Render failed with `playwright TimeoutError: Page.wait_for_function ... timeout 30000ms exceeded`. This is an environment issue, not a content issue. To fix on resume: `cd /Users/rajesh/.claude/skills/excalidraw-diagram-skill/references && uv sync && uv run playwright install chromium` and retry the render. After it renders, do the 2–4 iteration vision-and-defects fix loop the skill demands.
+### Pivot plan — written, awaiting CTO sign-off
+`docs/plans/CONTRACT-v1.md` (1144 lines, 15 sections). Synthesized from two parallel sub-agent investigations (industry contract-DSL prior art research + sdg-skill codebase strategy) plus deep grammar design. Two principal-architect reflection rounds applied (10 R1 critiques + 9 R2 critiques, all resolved). Three side-by-side filled-in YAML examples (medical Medisol patient records, Nifty trading book with paise scaling, Indian metro property listings) prove the universal grammar holds across domains. Companion arch doc `docs/plans/CONTRACT-v1-arch.md` carries T49–T70 task IDs, file inventory, risk matrix, test plan, provenance flow.
 
-### 4. Demo-day TODO when resuming
-1. Commit the demo-fix round (see "Last commit" → "Next action" above).
-2. Update STATE.md "Last commit" with the new SHA.
-3. Re-render the diagram and iterate to demo quality.
-4. Decide on `sdg-skill harvest` (the design question above) — if yes, scope it as a Phase-0.5 task before the CTO meeting.
-5. Confirm the demo path: `sdg-skill compose <customer_schema.sql> --out specs.md` + paste specs.md into the LLM of choice + show the budget+csv blocks streaming back.
+### Open items deferred to post-CTO-sign-off
+1. **Excalidraw flow diagram** — JSON valid, render hit chromium timeout. Resume: `cd /Users/rajesh/.claude/skills/excalidraw-diagram-skill/references && uv sync && uv run playwright install chromium` then re-render. Once Phase A T55 lands, the diagram needs a "Contract" zone left of the parser.
+2. **`sdg-skill harvest` post-processor** — Designed in §6.2 of CONTRACT-v1.md (stub harvester ships in Phase A T61a per Architect B's R1.B3 critique). Full LLM-streaming harvester is Phase 1. Solves the GPT-5-style polished UX for every LLM (Claude/Gemini/GPT/Llama) without having the LLM hallucinate `sandbox:/mnt/data` links or fake validation counts.
+3. **Seven CTO sign-off items** — listed in `docs/plans/CONTRACT-v1.md` §14.
 
 ## Resume protocol (do this on every fresh session)
 
