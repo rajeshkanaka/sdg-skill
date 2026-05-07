@@ -11,14 +11,14 @@
 
 | Field | Value |
 |-------|-------|
-| **Phase** | 0 — POC for CTO meeting 2026-04-29 12:00 IST. **COMPOSE PATH SHIPPED + DEMO-FIX MERGED + PIVOT PLAN WRITTEN + VOCABULARY CORRECTION IN PROGRESS.** |
-| **Active task** | Correct pivot vocabulary before CTO review: `specs.md` is the authored YAML `DatasetContract`; `skills.md` is the generated LLM-facing prompt/skill. After sign-off: start Phase A T49 (contract loader tests). |
-| **Branch** | `main` (dirty — uncommitted docs/schema vocabulary updates; do not commit unless requested) |
-| **Last commit** | `04ab44b` — `Tdemo-fix: cycle-aware topo + multi-col UNIQUE + AI-first prompt rewrite` (11 files, +1139/-115). Tests 65/65 green, ruff clean. |
-| **Last action** | Began correcting repo vocabulary so `specs.md` means the authored YAML contract and `skills.md` means the generated LLM prompt/skill. |
-| **Next action** | Validate the vocabulary edits, then show CTO `docs/plans/CONTRACT-v1.md` with the corrected script and get sign-off on the seven open questions in §14. |
-| **Blockers** | None. Plan is committable (no destructive operations); awaiting human sign-off on grammar/scope decisions. |
-| **Decision log** | ADR-001 legacy generated prompt structure, ADR-002 Vertex Gemini Flash 2.5 + temp=0, ADR-003 reflector deferred to P1, ADR-004 accepted vocabulary correction: `specs.md` authored input + `skills.md` generated output. **ADR-005 (proposed): domain pack mechanism (see CONTRACT-v1.md §6)**. |
+| **Phase** | E — C+ → B+ campaign **shipped**. Authoring tool (UI + CLI + backend) green at 184 tests. Reportcard regraded **B+**. |
+| **Active task** | None — campaign closed by review-driven reconciliation (template ↔ schema gate, deleted duplicate `schema/`, README claims pruned to what ships). Next: pick from "Path B+ → A−" (reproducibility, PII taxonomy, severity tiers — see `reportcard.md`). |
+| **Branch** | `main` (clean once the reconciliation commit is pushed). |
+| **Last commit** | `9da16be` — `docs(readme): rewrite root + UI READMEs as a clear story`. Reconciliation commit follows. |
+| **Last action** | Acted on `docs/plans/SPECS-MD-v2-REVIEW.md`: added template round-trip gate test, stripped unsupported fields from `docs/specs-template.md`, bannered the aspirational filled example, repaired README CLI claims, deleted duplicate `schema/` directory, refreshed test count to 184. |
+| **Next action** | Decide which of the three "Path B+ → A−" increments to ship next: reproducibility (seed + idempotency), PII taxonomy (HIPAA-18 / GDPR Art 9 / Presidio entities), or validator severity tiers. |
+| **Blockers** | None. |
+| **Decision log** | ADR-001 legacy prompt structure · ADR-002 Vertex Gemini Flash 2.5 + temp=0 · ADR-003 reflector deferred · ADR-004 vocabulary correction (`specs.md` authored, `skills.md` generated) · ADR-009 `schema_reference` object + legacy alias · ADR-010 `null_policy` with Rubin 1976 mechanism · ADR-011 composer auto-lifts FK `do_not_invent`. |
 
 ## Canonical references for the CTO meeting (2026-04-29 12:00 IST)
 

@@ -5,7 +5,7 @@
 **From a database schema, produce a checked-in data contract and a portable skill that any capable language model can follow to generate constraint-valid synthetic data.**
 
 [![apiVersion](https://img.shields.io/badge/contract-sdg--skill.io%2Fv1-7b1fa2)](./schemas/contract-v1.schema.json)
-[![Tests](https://img.shields.io/badge/tests-181%20passing-success)](#run-the-tests)
+[![Tests](https://img.shields.io/badge/tests-184%20passing-success)](#run-the-tests)
 [![Reportcard](https://img.shields.io/badge/grade-B%2B-388e3c)](./reportcard.md)
 [![Python](https://img.shields.io/badge/python-3.11%2B-1976d2)](./pyproject.toml)
 [![Node](https://img.shields.io/badge/node-20%2B-43853d)](./ui/package.json)
@@ -132,22 +132,22 @@ PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard validate \
   examples/delta-astra/expected-specs.md
 ```
 
-### Generate data (existing skill-runtime path)
+### Status of the data-generation runtime
 
-The original Phase 0 runtime continues to work and ships with the same repository:
+The authoring tool above is what ships today. The original Phase-0 generation runtime is partially landed:
 
-```bash
-sdg-skill compose examples/schemas/library.sql --spec specs.md --out runs/$(date +%s)/skills.md
-sdg-skill generate runs/<id>/skills.md --provider vertex
-sdg-skill validate runs/<id>/
-sdg-skill demo --schema examples/schemas/delta_astra.sql --provider vertex   # all four steps in one go
-```
+| Command                              | Status                                                  |
+|--------------------------------------|---------------------------------------------------------|
+| `sdg-skill compose <schema.sql>`     | **Works.** Produces a single-shot LLM prompt artifact (the legacy Phase-0 `skills.md`). Run `sdg-skill compose --help` for the full flag set; there is no `--spec` flag yet. |
+| `sdg-skill validate <run-dir>`       | **Partial.** Runs gate **G09** (`skill_well_formed`) only; gates G01–G08 and G10 are scheduled work. |
+| `sdg-skill generate`                 | **Stub.** Exits with code 64 and a "not yet available" message — wires up to the LLM-client modules planned for Phase 0+. |
+| `sdg-skill demo`                     | **Stub.** Same as `generate`; the end-to-end happy-path runner is scheduled work. |
 
-A run directory looks like:
+When the runtime ships, a run directory will look like:
 
 ```
 runs/<run-id>/
-├── specs.md                  # authored YAML DatasetContract
+├── specs.md                  # authored YAML DatasetContract (input)
 ├── skills.md                 # generated, versioned LLM-facing skill
 ├── data/                     # CSV per table, FK-consistent
 │   ├── authors.csv
@@ -159,7 +159,7 @@ runs/<run-id>/
 └── eval.json                 # quantitative quality score
 ```
 
-Supported language-model clients: `vertex`, `anthropic`, `openai`, `ollama`, and a deterministic `fake` for offline tests.
+Planned language-model clients: `vertex`, `anthropic`, `openai`, `ollama`, and a deterministic `fake` for offline tests.
 
 ---
 
@@ -172,7 +172,7 @@ make authoring-e2e      # builds the UI and runs Playwright against Chromium
 make test               # original Phase 0 skill-runtime tests
 ```
 
-Current state: **181 tests passing** — 109 unit and integration plus 7 end-to-end browser scenarios.
+Current state: **184 tests passing** — 100 unit + 12 integration + 7 Playwright e2e + 65 top-level Phase-0 tests.
 
 ---
 

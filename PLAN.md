@@ -45,7 +45,7 @@ provider-agnostic and small. We do **not** depend on `sdg-poc` at runtime.
 - CLI: `sdg-skill compose | generate | validate | demo` (+ `--dry-run`).
 - DDL parser sufficient for Delta Astra (~30 tables) using sqlglot.
 - Composer: `ParsedSchema + specs.md` → `skills.md` (Jinja2 over `prompts/base_template.md.j2`).
-- `skills.md` prompt artifact pinned (§5 below); `specs.md` DatasetContract schema pinned in `schema/contract-v1.schema.json`.
+- `skills.md` prompt artifact pinned (§5 below); `specs.md` DatasetContract schema pinned in `schemas/contract-v1.schema.json`.
 - Two LLM clients end-to-end: **Vertex Gemini** (primary) and **FakeClient**
   (deterministic in-memory; for tests + `--dry-run`).
 - Validator (pure Python): 8 release gates + 1 content-safety gate.

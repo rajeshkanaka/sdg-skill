@@ -1,27 +1,27 @@
 # specs.md
 
-> **Template revision:** 2026-05-07 · **Schema version:** `sdg-skill.io/v1`
+> **Template revision:** 2026-05-07 (post-Phase-E reconciliation) · **Schema version:** `sdg-skill.io/v1`
 >
-> **AIM:** *one template that works across domains with customizable parameters.*
+> **AIM:** *one template that works across domains, with every field validated by the same JSON Schema.*
 
 ---
 
 ## What this file is
 
-A universal, fill-in `specs.md` template that pairs with any project's `schema.sql`. The domain developer fills in the slots, value ranges, enum lists, distributions, and inter-column rules, then hands `schema.sql + specs.md` to the tool. The tool composes `skills.md`, the LLM-facing prompt/skill artifact that drives an LLM to produce realistic seed data, one CSV per table.
+A universal, fill-in `specs.md` template that pairs with any project's `schema.sql`. Fill in the slots, value ranges, enum lists, distributions, and inter-column rules, then hand `schema.sql + specs.md` to the tool. The tool composes `skills.md`, the LLM-facing prompt artifact that drives a language model to produce realistic seed data, one CSV per table.
 
 The format is identical for every team. Only **values** are filled in. **Keys** are never invented. That discipline is what stops every team from inventing its own dialect.
 
-In v1 the template also carries optional sections for contract identity (`id` / `version` / `status`), a SHA-pinned schema reference, relationship integrity rules, severity tiers on every rule, an explicit `llm:` directives block, and per-column PII tags. Optional sections are used as needed and omitted otherwise.
+This template documents only fields the canonical schema accepts today. The list of *planned but not-yet-shipped* fields lives in [`reportcard.md`](../reportcard.md) ("Path B+ → A−"). A round-trip test (`tests/unit/test_template_round_trips.py`) keeps the YAML block below in lockstep with `schemas/contract-v1.schema.json`.
 
-For a worked example using this template, see [`docs/specs-astra-filled-example.md`](./specs-astra-filled-example.md).
+For a worked, schema-validated example, see **[`examples/delta-astra/expected-specs.md`](../examples/delta-astra/expected-specs.md)** — the canonical reference; it is regenerated from the CLI on every change.
 
 ## The 4-step flow
 
 1. **Copy** this file into the project root, beside `schema.sql`.
 2. **Fill** every `<placeholder>`. Delete any optional blocks that are not needed.
-3. **Check** with any JSON Schema validator (or via an editor that reads the `# yaml-language-server` line).
-4. **Run** the tool. It composes `skills.md`; the LLM then produces one CSV file per listed table.
+3. **Check** with the JSON Schema validator (or via an editor that reads the `# yaml-language-server` line).
+4. **Run** the tool. It composes `skills.md`; a language model then produces one output file per listed table.
 
 ---
 
@@ -33,15 +33,12 @@ For a worked example using this template, see [`docs/specs-astra-filled-example.
 # === REQUIRED: identity ===
 apiVersion: sdg-skill.io/v1            # only this value is allowed in v1
 kind: DatasetContract                  # only this value is allowed in v1
-id: 8c5a9e3a-7d2f-4b8e-9a1c-5f3e8b2a6d4c   # required; UUID v4 (mint with `uuidgen` or `python -c 'import uuid; print(uuid.uuid4())'`); stable across renames
-version: 1.0.0                              # required; semver of THIS contract; bump on every change
-status: active                              # required; draft | active | deprecated
 
 # === REQUIRED: ownership ===
 metadata:
   name: <dataset-name>                 # required; lowercase letters, digits, dashes
-  description: |                       # required; one paragraph; the LLM reads this
-    <Describe what this dataset is, who consumes it, and any compliance rules.>
+  description: |                       # required; one paragraph; the language model reads this
+    Describe what this dataset is, who consumes it, and any compliance rules.
   owner: <team-or-user-handle>         # required; who to call when data looks wrong
   labels:                              # optional; free-form tags for dashboards
     project: <project-id>
@@ -56,8 +53,10 @@ requires:
 spec:
   schema_reference:
     path: ./schema.sql                 # required; relative path to the DDL
-    sha256: 3f5b7e9a2c8d1e4f6a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f   # required; 64 hex chars; run `sha256sum schema.sql`
-    ddl_flavor: postgresql             # required; postgresql | mysql | sqlserver | oracle
+    sha256: 3f5b7e9a2c8d1e4f6a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f   # required; 64 lowercase hex; run `sha256sum schema.sql`
+    ddl_flavor: postgresql             # required; postgresql | mysql | sqlserver | oracle | ansi
+    ddl_version: PostgreSQL 16.1       # OPTIONAL; vendor-supplied version string
+    pinned_at: '2026-05-07T08:30:00Z'  # OPTIONAL; ISO-8601 timestamp the pin was created
 
   # --- OPTIONAL: defaults applied to every column unless overridden ---
   defaults:
@@ -70,19 +69,49 @@ spec:
       distance: { unit: m }                       # km | mi | m | ft
     date_window: ["2024-01-01", "2025-12-31"]
     null_rate: 0.02                    # default Pr(NULL) on nullable columns
-    pii_policy: synthetic              # synthetic | redacted | none-allowed; per-column `pii.policy` overrides this for that column
+    pii_policy: synthetic              # synthetic | redacted | none-allowed; per-column `pii.policy` overrides
+
+  # --- OPTIONAL: missingness mechanism (Rubin 1976) ---
+  null_policy:
+    default_null_rate: 0.05            # OPTIONAL; 0..1; applies to every nullable column
+    mechanism: MAR                     # OPTIONAL; MCAR | MAR | MNAR
+    per_column:                        # OPTIONAL; per-column overrides for default rate / mechanism
+      - table: <tblYourTable>
+        column: <col_name>
+        rate: 0.3
+        mechanism: MNAR                # OPTIONAL on each entry
+
+  # --- OPTIONAL: directives passed to the data-generating language model ---
+  llm:
+    preferred_model: claude-sonnet-4-6 # OPTIONAL; free-form; the runner is the source of truth on availability
+    token_budget_per_row: 250          # OPTIONAL; positive integer
+    batch_size: 32                     # OPTIONAL; positive integer
+    output_format: jsonl               # OPTIONAL; csv | json | jsonl | sql_insert
+    refusal_handling:                  # OPTIONAL; what to do if the model refuses a row
+      on_refusal: skip_and_log         # skip_and_log | retry_with_safer_prompt | abort
+      max_retries: 2                   # non-negative integer
+    content_safety:                    # OPTIONAL
+      block_categories: [violence, self_harm]   # any of: violence | self_harm | csam | hate_speech | weapons | other
+      pii_invention_policy: forbid     # forbid | allow_for_obvious_synthetic_only
+    do_not_invent:                     # OPTIONAL; the composer auto-populates this from FK columns
+      - <tblOrders.iFKCustomerId>
+      - <tblOrders.strStatus>
+    prompt_hints:
+      realism_target: high             # OPTIONAL; low | medium | high
+      domain_voice: matter-of-fact     # OPTIONAL; free-form
+      avoid_phrases: ["Lorem ipsum", "test order"]   # OPTIONAL; treated as hard "do not invent"
 
   # --- OPTIONAL: named reusable value sets ---
   reference_data:
     <set_name>:
       kind: <enum|calendar>
       extends: <pack.base_set_name>    # optional; APPEND-only in v1
-      values: [<v1>, <v2>, ...]
+      values: [<v1>, <v2>]
 
   # --- REQUIRED: per-table directives ---
   tables:
     <tblYourTable>:                    # name must match a table in schema.sql
-      rows: <int>                      # absolute count; OR omit and use relationships
+      rows: <int>                      # absolute count
       diversity:                       # OPTIONAL; coverage assertions
         - { kind: cover_all_values, column: <col_name> }
         - { kind: span_window,      column: <date_col> }
@@ -100,16 +129,17 @@ spec:
           offset: { kind: number, minimum: 1, maximum: 30 }
           unit: <days|hours|paise|m|...>
           ref: <reference_data_name>   # for core.enum_ref (named set)
-          values: [<v1>, <v2>, ...]    # for core.enum_ref (one-shot list)
+          values: [<v1>, <v2>]         # for core.enum_ref (one-shot list)
           pattern: '<regex>'           # for core.pattern (single-quoted; preserves backslashes)
-          null_rate: 0.05              # overrides defaults.null_rate
-          pii:                         # OPTIONAL; tag this column if it holds personal data
-            kind: email                # name | email | phone | id | address | health | other
-            policy: synthesize         # synthesize | redact (default: synthesize); overrides `defaults.pii_policy` for this column
+          null_rate: 0.05              # overrides defaults.null_rate / null_policy.default_null_rate
+          do_not_invent: true          # set by the composer on FK columns
+          references: tblParent.id     # set by the composer on FK columns
+          pii:
+            is_pii: true               # OPTIONAL; tag this column if it holds personal data
+            policy: synthetic          # synthetic | redacted | none-allowed
       cross_column_rules:              # OPTIONAL; rules within THIS table only
         - when: { column: <col>, <op>: <value> }
           then: { column: <col>, <op>: <value> }
-          severity: error              # OPTIONAL; warn | error | block (default: error)
 
   # --- OPTIONAL: cross-table cardinalities ---
   relationships:
@@ -118,36 +148,23 @@ spec:
       parent: <tblParent>
       mean:   <number>                 # average children per parent; with poisson/bernoulli some parents may have 0
       distribution: <poisson|bernoulli|uniform>
-      cardinality: 1:N                 # OPTIONAL; 1:1 | 1:N | N:1 | M:N
-      orphan_policy: forbid            # OPTIONAL; forbid | allow_n_percent | cascade_delete
-      orphan_rate: 0.05                # OPTIONAL; required when orphan_policy=allow_n_percent; range 0..1
-      on_delete: cascade               # OPTIONAL; cascade | restrict | set_null | no_action
-      on_update: no_action             # OPTIONAL; same enum as on_delete
 
   # --- OPTIONAL: dataset-level checks run after generation ---
   validators:
     - kind: <namespace.name>           # e.g. core.foreign_key
       params: { <key>: <value> }
-      severity: warn                   # OPTIONAL; warn | error | block (default: error)
 
-  # --- OPTIONAL: explicit LLM directives ---
-  llm:
-    output_format: jsonl               # OPTIONAL; csv | json | jsonl | sql_insert (default: csv)
-    do_not_invent:                     # OPTIONAL; columns the LLM must take from FK pool / enum
-      - <tblOrders.iFKCustomerId>
-      - <tblOrders.strStatus>
-    must_use_provided_values:          # OPTIONAL; columns whose values come only from `values:` or `ref:`
-      - <tblOrders.strCurrency>
-    prompt_hints:
-      realism_target: high             # OPTIONAL; low | medium | high (default: medium)
-      avoid_phrases: ["test order", "Lorem ipsum"]   # OPTIONAL; LLM treats these as hard "do not invent"
+  # --- OPTIONAL: hard "do not invent" English bullets surfaced verbatim to the language model ---
+  banned:
+    - "Never use real customer names from production"
+    - "No medication codes outside the approved formulary"
 ```
 
 ---
 
 ## Closed-grammar reference card
 
-> Every item is **fixed** in v1. To extend, ship a new pack version.
+> Every item is **fixed** in v1. To extend, ship a new pack version or update the JSON Schema.
 
 ### Generator namespaces
 
@@ -176,14 +193,6 @@ The validator rejects any `<namespace>.<name>` not exported by the resolved pack
 
 **Composition.** Use `all:` (AND) or `any:` (OR) — flat lists, **one level only**. No `not:`, no nesting, no expressions, no SQL.
 
-### Severity values
-
-| Value     | When violated                                                |
-|-----------|--------------------------------------------------------------|
-| `warn`    | Logged in the validation report; the run continues           |
-| `error`   | The run fails; default for backwards compatibility           |
-| `block`   | The build halts immediately                                  |
-
 ### Distribution kinds
 
 | `kind`        | Required params                            | Use when                              |
@@ -203,31 +212,56 @@ The validator rejects any `<namespace>.<name>` not exported by the resolved pack
 | `span_window`       | A date column must span the full configured window             |
 | `span_values`       | A categorical column must cover its full set of allowed values |
 
-### Cardinality
+### Null-policy mechanism
 
-| Value | Meaning                                                |
-|-------|--------------------------------------------------------|
-| `1:1` | Exactly one child per parent                           |
-| `1:N` | One parent has many children                           |
-| `N:1` | Many children share one parent                         |
-| `M:N` | Many-to-many; resolved via a junction table            |
+| Value   | Meaning                                                                                          |
+|---------|--------------------------------------------------------------------------------------------------|
+| `MCAR`  | Missing completely at random — independent of any column's value                                 |
+| `MAR`   | Missing at random — depends on observed columns (e.g. nulls more common for older records)        |
+| `MNAR`  | Missing not at random — depends on the unseen value itself (e.g. high earners decline to disclose)|
 
-### Orphan policies
+### LLM output formats
 
-| Value              | Meaning                                                                          |
-|--------------------|----------------------------------------------------------------------------------|
-| `forbid`           | Every child row must reference an existing parent row                            |
-| `allow_n_percent`  | A bounded fraction of children may have a null FK; pair with `orphan_rate: <0..1>` |
-| `cascade_delete`   | Orphans removed at run time                                                      |
+| Value         | Use when                                              |
+|---------------|-------------------------------------------------------|
+| `csv`         | One CSV per table; RFC 4180 quoting                   |
+| `json`        | One JSON document per run; `{table: [rows]}`          |
+| `jsonl`       | One JSON object per line; one file per table          |
+| `sql_insert`  | One `.sql` per table; `INSERT` statements             |
 
-### On-delete / on-update actions
+### LLM refusal handling
 
-| Value        | Meaning                                          |
-|--------------|--------------------------------------------------|
-| `cascade`    | Propagate the change to children                 |
-| `restrict`   | Block the change if children exist               |
-| `set_null`   | Null out the child FK                            |
-| `no_action`  | Defer the check (DB default)                     |
+| `on_refusal`              | Meaning                                                              |
+|---------------------------|----------------------------------------------------------------------|
+| `skip_and_log`            | Drop the row, append a record to the run's log, continue             |
+| `retry_with_safer_prompt` | Re-issue the row with a sanitised prompt; obey `max_retries`          |
+| `abort`                   | Halt the entire run                                                  |
+
+### Content-safety block categories
+
+| Value          | Use for                                                       |
+|----------------|---------------------------------------------------------------|
+| `violence`     | Graphic depictions of harm                                    |
+| `self_harm`    | Suicide ideation, self-injury                                 |
+| `csam`         | Child sexual-abuse material — always blocked regardless        |
+| `hate_speech`  | Slurs, dehumanising language                                  |
+| `weapons`      | Synthesis of restricted weapon information                    |
+| `other`        | Catch-all for site-specific blocks                            |
+
+### PII invention policy
+
+| Value                                | Meaning                                                                                |
+|--------------------------------------|----------------------------------------------------------------------------------------|
+| `forbid`                             | Never invent personal identities                                                       |
+| `allow_for_obvious_synthetic_only`   | Allow only when the surrounding context flags the value as visibly synthetic           |
+
+### Realism target
+
+| Value     | When to choose                                                                  |
+|-----------|---------------------------------------------------------------------------------|
+| `low`     | Toy or demo data; speed matters more than fidelity                              |
+| `medium`  | Default; reasonable values for typical engineering tasks                         |
+| `high`    | Customer-facing or evaluation data; the language model should slow down for shape |
 
 ### Unit shapes
 
@@ -240,56 +274,21 @@ The validator rejects any `<namespace>.<name>` not exported by the resolved pack
 
 ### DDL flavors
 
-| Value         | DDL dialect                          |
-|---------------|--------------------------------------|
-| `postgresql`  | PostgreSQL 12+                       |
-| `mysql`       | MySQL 8.0 / MariaDB 10.5+            |
-| `sqlserver`   | SQL Server 2019+                     |
-| `oracle`      | Oracle 19c+                          |
+| Value         | DDL dialect                                |
+|---------------|--------------------------------------------|
+| `postgresql`  | PostgreSQL 12+                             |
+| `mysql`       | MySQL 8.0 / MariaDB 10.5+                  |
+| `sqlserver`   | SQL Server 2019+                           |
+| `oracle`      | Oracle 19c+                                |
+| `ansi`        | Generic ANSI SQL — falls back when the dialect is unknown |
 
-### LLM output formats
-
-| Value         | Use when                                              |
-|---------------|-------------------------------------------------------|
-| `csv`         | Default. One CSV per table; RFC 4180 quoting          |
-| `json`        | One JSON document per run; `{table: [rows]}`          |
-| `jsonl`       | One JSON object per line; one file per table          |
-| `sql_insert`  | One `.sql` per table; `INSERT` statements             |
-
-### Status values
-
-| Value         | Meaning                                                                         |
-|---------------|---------------------------------------------------------------------------------|
-| `draft`       | Contract under construction; CI may refuse to compose this in production builds |
-| `active`      | Contract in use; safe to compose                                                |
-| `deprecated`  | Kept for replay only; new runs should use a successor contract                  |
-
-### `pii_policy` values
+### `pii_policy` and per-column `pii.policy` values
 
 | Value          | Meaning                                                                  |
 |----------------|--------------------------------------------------------------------------|
-| `synthetic`    | All PII fields machine-generated; never resemble real records            |
+| `synthetic`    | All PII fields machine-generated; never resemble real records             |
 | `redacted`     | PII fields use a fixed redaction token                                   |
 | `none-allowed` | No PII columns; validator rejects any column tagged as PII               |
-
-### PII kinds
-
-| Value      | Use for                                                                  |
-|------------|--------------------------------------------------------------------------|
-| `name`     | Person's first / last / full name                                        |
-| `email`    | Email address                                                            |
-| `phone`    | Phone number (any format)                                                |
-| `id`       | Government or regulator ID — SSN, PAN, Aadhaar, NINO, etc.               |
-| `address`  | Street address, city, postcode                                           |
-| `health`   | Diagnosis codes, medications, health records                             |
-| `other`    | Any other personal data not listed above                                 |
-
-### PII policies
-
-| Value         | Meaning                                                                  |
-|---------------|--------------------------------------------------------------------------|
-| `synthesize`  | Generate a fake value that does not resemble any real person (default)   |
-| `redact`      | Replace every value with a fixed redaction token                         |
 
 ### `window:` shape rules
 
@@ -301,13 +300,31 @@ The validator rejects any `<namespace>.<name>` not exported by the resolved pack
 
 ## Where free text is allowed
 
-| Location                | Purpose                                                    |
-|-------------------------|------------------------------------------------------------|
-| `metadata.description`           | One paragraph for human auditors; the LLM also reads it    |
-| `metadata.labels.*`              | Free-form tag values; consumed by dashboards               |
-| `llm.prompt_hints.avoid_phrases` | English bullets the LLM treats as hard "do not invent"     |
+| Location                        | Purpose                                                    |
+|---------------------------------|------------------------------------------------------------|
+| `metadata.description`          | One paragraph for human auditors; the language model also reads it |
+| `metadata.labels.*`             | Free-form tag values; consumed by dashboards               |
+| `llm.preferred_model`           | Model identifier; the runner is the source of truth on availability |
+| `llm.prompt_hints.domain_voice` | Short style hint                                           |
+| `llm.prompt_hints.avoid_phrases`| English bullets the language model treats as hard "do not invent" |
+| `banned`                         | Same intent as `avoid_phrases`, surfaced at the contract level |
 
 Everywhere else, the JSON Schema rejects unknown keys, unknown operators, and unknown generator names. That rejection **is** the contract.
+
+---
+
+## Planned, not yet shipped
+
+These appear in [`reportcard.md`](../reportcard.md) under "Path B+ → A−" and are scheduled for the next campaign. Until they ship, the schema rejects them — do **not** add them to the YAML.
+
+| Field                                              | Status     | Tracking |
+|----------------------------------------------------|------------|----------|
+| Root `id` / `version` / `status`                   | deferred   | reportcard §12 (Provenance) |
+| `cross_column_rules[].severity` and `validators[].severity` | deferred | reportcard §9 (Validation gates) |
+| `relationships[].cardinality` / `orphan_policy` / `on_delete` / `on_update` | deferred | reportcard §6 (Relationships) |
+| `llm.must_use_provided_values`                     | deferred   | superseded by `do_not_invent[]` for now |
+| `pii.kind` taxonomy (HIPAA-18, GDPR Art 9, Presidio) | deferred | reportcard §4 (Privacy) |
+| `reproducibility.seed` / `idempotency.hash_inputs` | deferred   | reportcard §11 (Reproducibility) |
 
 ---
 

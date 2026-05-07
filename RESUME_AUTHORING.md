@@ -51,7 +51,7 @@ ui/
     types/
     App.tsx
 schemas/
-  contract-v1.schema.json   # copy of schema/contract-v1.schema.json
+  contract-v1.schema.json   # canonical contract grammar (single source of truth)
 patterns/
   column_patterns.yml       # 33 entries
 examples/delta-astra/

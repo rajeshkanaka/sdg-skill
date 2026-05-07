@@ -1,5 +1,26 @@
 # Plan: make `docs/specs-template.md` perfect
 
+> **Reconciliation note (2026-05-07).** A review (`SPECS-MD-v2-REVIEW.md`) found
+> that the original execution of this plan added template fields the canonical
+> JSON Schema rejects. The current state, item by item:
+>
+> | Item                           | Status     | Notes |
+> |--------------------------------|------------|-------|
+> | 1. Contract identity (`id`/`version`/`status`)        | **deferred** — schema does not accept these yet; tracking under reportcard §12 (Provenance). |
+> | 2. SHA-pinned `schema_reference`                      | **shipped** — Phase E increment 1 (commit `640e838`); ADR-009. |
+> | 3. Relationship integrity (cardinality / orphan / on_delete) | **deferred** — reportcard §6. |
+> | 4. Severity tiers on rules and validators             | **deferred** — reportcard §9. |
+> | 5. `llm:` directives block                            | **shipped** — Phase E increment 3 (commit `6439d4c`); ADR-011 (auto FK do_not_invent). |
+> | 6. Per-column `pii:` tags with `kind` taxonomy        | **partial** — `pii.is_pii` + `pii.policy` ship; the `kind` taxonomy is deferred to reportcard §4 (Privacy). |
+>
+> A round-trip test (`tests/unit/test_template_round_trips.py`) now keeps the
+> template's YAML block in lockstep with `schemas/contract-v1.schema.json`, so
+> template drift is caught at commit time. Future expansion of items 1, 3, 4
+> follows the reportcard's "Path B+ → A−" sequence; this plan document is
+> retained for historical context only.
+
+---
+
 This plan is a prompt to an AI agent. The agent's only deliverable is an updated `docs/specs-template.md`. No code, schema, or other files are touched.
 
 ## Goal
