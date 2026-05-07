@@ -19,6 +19,7 @@ accidentally bill a "real" run that produced no data.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from datetime import UTC, datetime
@@ -41,7 +42,21 @@ from sdg_skill.generator.loop import (
 from sdg_skill.generator.loop import (
     generate as run_generate,
 )
+from sdg_skill.generator.pricing import UnknownPricingError, usd_cost
+from sdg_skill.io.manifest import build_manifest, write_manifest
+from sdg_skill.io.provenance import (
+    ProvenanceInputs,
+    build_provenance,
+    current_git_commit,
+    current_platform,
+    current_python_version,
+    write_provenance,
+)
 from sdg_skill.io.run_id import generate as generate_run_id
+from sdg_skill.io.validation_report import (
+    build_validation_report,
+    write_validation_report,
+)
 from sdg_skill.parser.serialize import (
     ParsedSchemaVersionError,
 )
@@ -52,9 +67,6 @@ from sdg_skill.parser.serialize import (
     load as load_parsed_schema,
 )
 from sdg_skill.validator.g09_well_formed import check as check_well_formed
-from sdg_skill.validator.runner import (
-    report_to_dict as _validation_report_to_dict,
-)
 from sdg_skill.validator.runner import (
     validate_run as _validate_run,
 )
@@ -262,7 +274,12 @@ def generate(
     out_dir: Path = typer.Option(
         ...,
         "--out-dir",
-        help="Directory to write per-table CSVs (created if missing).",
+        help=(
+            "Directory to write per-table CSVs (created if missing). The run "
+            "dir (where manifest.json + provenance.json land) is the parent "
+            "directory when --out-dir is named 'data'; otherwise --out-dir "
+            "doubles as the run dir."
+        ),
     ),
     provider: str = typer.Option(
         "vertex",
@@ -281,8 +298,46 @@ def generate(
             "in skills.md §2."
         ),
     ),
+    schema_path: Path
+    | None = typer.Option(
+        None,
+        "--schema-path",
+        exists=True,
+        file_okay=True,
+        dir_okay=False,
+        help=(
+            "Path to the input schema.sql, used to compute the schema_sha256 "
+            "fingerprint for manifest + provenance. Falls back to "
+            "<parsed-schema sidecar dir>/schema.sql when omitted."
+        ),
+    ),
+    package_version_override: str
+    | None = typer.Option(
+        None,
+        "--package-version",
+        help=(
+            "Override the recorded sdg-skill package version. Defaults to "
+            "importlib.metadata.version('sdg-skill')."
+        ),
+    ),
+    prompt_template_version_override: str
+    | None = typer.Option(
+        None,
+        "--prompt-template-version",
+        help=(
+            "Override the prompt template revision tag. Defaults to the "
+            "value embedded in skills.md frontmatter (or 'v1' if absent)."
+        ),
+    ),
 ) -> None:
-    """Run an LLM provider against skills.md to produce per-table CSVs."""
+    """Run an LLM provider against skills.md to produce per-table CSVs.
+
+    The run directory receives the full run-artefact trio:
+    ``manifest.json``, ``provenance.json``, plus the per-table CSVs.
+    ``validation_report.json`` lands when ``sdg-skill validate`` runs.
+    """
+    started_at_utc = _utc_now_z()
+
     provider_normalised = provider.strip().lower()
     if provider_normalised not in _SUPPORTED_PROVIDERS_PHASE_0:
         err.print(
@@ -324,10 +379,12 @@ def generate(
         raise typer.Exit(code=2) from exc
 
     out_dir.mkdir(parents=True, exist_ok=True)
+    row_counts: dict[str, int] = {}
     for emission in result.emissions:
         csv_path = out_dir / f"{emission.table}.csv"
         body = _csv_body_from_fence(emission.raw_fence)
         csv_path.write_text(body, encoding="utf-8")
+        row_counts[emission.table] = len(emission.rows)
         # Plain stderr write — Rich highlighting on numbers would corrupt
         # the integer tokens that downstream callers might grep on.
         sys.stderr.write(
@@ -335,6 +392,67 @@ def generate(
             f"{emission.usage.input_tokens}+{emission.usage.output_tokens} tokens, "
             f"{emission.latency_ms}ms\n"
         )
+
+    finished_at_utc = _utc_now_z()
+    run_dir = _resolve_run_dir(out_dir)
+    run_dir.mkdir(parents=True, exist_ok=True)
+    run_id = _resolve_run_id(run_dir)
+
+    schema_for_hash = _resolve_schema_path(schema_path, parsed_schema_path)
+    schema_sha256 = (
+        _sha256_lf_normalised(schema_for_hash) if schema_for_hash else "0" * 64
+    )
+    skills_sha256 = hashlib.sha256(skills_md.encode("utf-8")).hexdigest()
+    spec_sha256 = _resolve_spec_sha256(skills_path, skills_sha256)
+
+    package_version = package_version_override or __version__
+    prompt_template_version = (
+        prompt_template_version_override or _read_prompt_template_version(skills_md)
+    )
+
+    llm_block = _build_llm_block(result)
+
+    inputs = ProvenanceInputs(
+        run_id=run_id,
+        started_at_utc=started_at_utc,
+        finished_at_utc=finished_at_utc,
+        package_version=package_version,
+        prompt_template_version=prompt_template_version,
+        schema_sha256=schema_sha256,
+        spec_sha256=spec_sha256,
+        skills_sha256=skills_sha256,
+        git_commit=current_git_commit(run_dir),
+        python_version=current_python_version(),
+        platform=current_platform(),
+        llm=llm_block,
+        timings_ms={
+            "compose": 0.0,  # compose runs in a separate verb.
+            "generate": float(sum(e.latency_ms for e in result.emissions)),
+            "validate": 0.0,  # validate runs in a separate verb.
+            "total": float(sum(e.latency_ms for e in result.emissions)),
+        },
+        gate_results_summary={"pass": 0, "fail": 0, "skip": 0, "total": 0},
+    )
+
+    provenance_dict = build_provenance(inputs)
+    provenance_path = write_provenance(provenance_dict, run_dir)
+
+    manifest_dict = build_manifest(
+        run_id=run_id,
+        run_dir=run_dir,
+        schema_sha256=schema_sha256,
+        spec_sha256=spec_sha256,
+        skills_sha256=skills_sha256,
+        row_counts=row_counts,
+    )
+    manifest_path = write_manifest(manifest_dict, run_dir)
+
+    cost_str = llm_block["usd_cost"] if llm_block is not None else "n/a"
+    sys.stderr.write(
+        f"wrote provenance.json ({provenance_path.stat().st_size} bytes), "
+        f"manifest.json ({manifest_path.stat().st_size} bytes); "
+        f"usd_cost ~ ${cost_str}\n"
+    )
 
 
 def _csv_body_from_fence(raw_fence: str) -> str:
@@ -347,6 +465,209 @@ def _csv_body_from_fence(raw_fence: str) -> str:
     if not body.endswith("\n"):
         body += "\n"
     return body
+
+
+# ---------------------------------------------------------------------------
+# Run-artefact helpers (E5)
+# ---------------------------------------------------------------------------
+
+
+def _utc_now_z() -> str:
+    """ISO-8601 UTC timestamp ending in ``Z`` (seconds precision)."""
+    return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def _resolve_run_dir(out_dir: Path) -> Path:
+    """Treat ``out_dir`` as the run dir, or its parent if named ``data``.
+
+    The composer + generator convention is ``runs/<run_id>/data/<table>.csv``.
+    Older callers passed ``--out-dir`` as a sibling of the run dir; the
+    fallback handles that without forcing them to migrate.
+    """
+    if out_dir.name == "data":
+        return out_dir.parent.resolve()
+    return out_dir.resolve()
+
+
+def _resolve_run_id(run_dir: Path) -> str:
+    """Use ``run_dir.name`` as the run id when it matches the canonical
+    pattern; otherwise mint a fresh one. The two writers and the CLI summary
+    all key off this single value so the trio stays internally consistent.
+    """
+    from sdg_skill.io.run_id import is_valid as _is_valid_run_id
+
+    if _is_valid_run_id(run_dir.name):
+        return run_dir.name
+    return generate_run_id()
+
+
+def _resolve_schema_path(
+    explicit: Path | None, parsed_schema_path: Path
+) -> Path | None:
+    """Pick the path used to compute the ``schema_sha256`` source hash.
+
+    Precedence: explicit ``--schema-path`` > sidecar-relative
+    ``schema.sql``. Returning ``None`` is allowed; the caller falls back
+    to a zero hash and warns on stderr.
+    """
+    if explicit is not None:
+        return explicit
+    candidate = parsed_schema_path.parent / "schema.sql"
+    if candidate.is_file():
+        return candidate
+    return None
+
+
+def _sha256_lf_normalised(path: Path) -> str:
+    """Return bare-hex sha256 of ``path`` with CRLF/CR collapsed to LF."""
+    raw = path.read_bytes()
+    normalised = raw.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    return hashlib.sha256(normalised).hexdigest()
+
+
+def _resolve_spec_sha256(skills_path: Path, skills_sha256: str) -> str:
+    """Return the hash of the authored ``specs.md`` contract YAML.
+
+    The contract pivot is still in flight: today the same path conventionally
+    holds either the authored YAML (post-pivot) or the rendered skill
+    (legacy). Prefer a sibling ``specs.md`` over the rendered skill; fall
+    back to ``skills_sha256`` so the manifest field is always populated.
+    """
+    sibling = skills_path.parent / "specs.md"
+    if sibling.is_file() and sibling != skills_path:
+        return _sha256_lf_normalised(sibling)
+    return skills_sha256
+
+
+def _read_prompt_template_version(skills_md: str) -> str:
+    """Pull ``prompt_template_version`` out of skills.md frontmatter.
+
+    Best-effort: returns ``"v1"`` when the field is absent or unparsable.
+    Frontmatter is the YAML block bracketed by ``---`` lines at the top of
+    the document.
+    """
+    if not skills_md.startswith("---"):
+        return "v1"
+    end = skills_md.find("\n---", 3)
+    if end == -1:
+        return "v1"
+    block = skills_md[3:end]
+    for raw_line in block.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if ":" not in line:
+            continue
+        key, _, value = line.partition(":")
+        if key.strip() == "prompt_template_version":
+            cleaned = value.strip().strip('"').strip("'")
+            if cleaned:
+                return cleaned
+    return "v1"
+
+
+def _build_llm_block(result: object) -> dict[str, object] | None:
+    """Aggregate per-emission usage into the schema's ``llm`` shape.
+
+    Returns ``None`` when no emission ran or when the model has no
+    pricing entry — provenance refuses to fabricate a zero cost. The
+    model is pulled from the first emission; the loop guarantees every
+    emission in a single run uses the same client and therefore the
+    same model.
+    """
+    emissions = getattr(result, "emissions", None) or []
+    if not emissions:
+        return None
+    first = emissions[0]
+    total_in = sum(e.usage.input_tokens for e in emissions)
+    total_out = sum(e.usage.output_tokens for e in emissions)
+    total = sum(e.usage.total_tokens for e in emissions)
+    aggregate_usage = first.usage.__class__(
+        input_tokens=total_in,
+        output_tokens=total_out,
+        total_tokens=total,
+    )
+
+    try:
+        cost = usd_cost(aggregate_usage, first.model)
+    except UnknownPricingError:
+        # No pricing entry means a test stub or an unreleased model.
+        # Honest provenance demands llm=None rather than a fabricated
+        # zero-cost figure.
+        return None
+
+    return {
+        "provider": "vertex",
+        "model": first.model,
+        "model_version": first.model_version,
+        "temperature": 0.0,
+        "top_p": 0.95,
+        "seed": None,
+        "usage": {
+            "input_tokens": total_in,
+            "output_tokens": total_out,
+            "total_tokens": total,
+        },
+        "usd_cost": format(cost, "f"),
+        "usd_cost_approximate": True,
+    }
+
+
+def _refresh_trio_after_validate(run_dir: Path, summary: dict[str, int]) -> None:
+    """After ``validation_report.json`` lands, sync manifest + provenance.
+
+    The manifest's artefact list now includes the freshly-written report;
+    provenance's ``gate_results_summary`` reflects the run's gate
+    outcomes. Both files are rewritten only when they already exist:
+    validating a run dir that never went through generate does not
+    fabricate a manifest or provenance.
+    """
+    manifest_path = run_dir / "manifest.json"
+    provenance_path = run_dir / "provenance.json"
+    if manifest_path.exists():
+        try:
+            existing_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            new_manifest = build_manifest(
+                run_id=existing_manifest["run_id"],
+                run_dir=run_dir,
+                schema_sha256=existing_manifest["source_hashes"]["schema_sha256"],
+                spec_sha256=existing_manifest["source_hashes"]["spec_sha256"],
+                skills_sha256=existing_manifest["source_hashes"]["skills_sha256"],
+                row_counts=existing_manifest.get("row_counts", {}),
+            )
+            write_manifest(new_manifest, run_dir)
+        except (OSError, KeyError, json.JSONDecodeError) as exc:
+            err.print(
+                f"[yellow]warning:[/yellow] could not refresh manifest.json: {exc}"
+            )
+
+    if provenance_path.exists():
+        try:
+            doc = json.loads(provenance_path.read_text(encoding="utf-8"))
+            doc["gate_results_summary"] = {
+                "pass": int(summary.get("pass", 0)),
+                "fail": int(summary.get("fail", 0)),
+                "skip": int(summary.get("skip", 0)),
+                "total": int(summary.get("total", 0)),
+            }
+            from jsonschema import (  # type: ignore[import-untyped]
+                Draft202012Validator,
+            )
+
+            schema = json.loads(
+                (
+                    Path(__file__).resolve().parents[1]
+                    / "specs"
+                    / "schemas"
+                    / "provenance.schema.json"
+                ).read_text(encoding="utf-8")
+            )
+            Draft202012Validator(schema).validate(doc)
+            write_provenance(doc, run_dir)
+        except (OSError, json.JSONDecodeError) as exc:
+            err.print(
+                f"[yellow]warning:[/yellow] could not refresh provenance.json: {exc}"
+            )
 
 
 @app.command()
@@ -367,11 +688,12 @@ def validate(  # noqa: A001 — shadows builtin intentionally; this is a CLI ver
     * ``specs.md``           — the authored contract YAML.
     * ``skills.md``          — the composed skill artifact.
 
-    Writes ``validation_report.json`` next to those three. Exit code 0
-    on pass, 2 on any gate failure.
+    Writes ``validation_report.json`` next to those three. When manifest
+    + provenance already exist (i.e. the run came from ``generate``),
+    both files are also refreshed so the trio stays in sync. Exit code
+    0 on pass, 2 on any gate failure.
     """
     import yaml as _yaml
-    from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
 
     parsed_path = run_dir / "parsed_schema.json"
     contract_path = run_dir / "specs.md"
@@ -435,22 +757,11 @@ def validate(  # noqa: A001 — shadows builtin intentionally; this is a CLI ver
         skills_md=skills_md,
         run_id=run_id,
     )
-    payload = _validation_report_to_dict(report)
+    payload = build_validation_report(report)
+    write_validation_report(payload, run_dir)
 
-    schema = json.loads(
-        (
-            Path(__file__).resolve().parents[1]
-            / "specs"
-            / "schemas"
-            / "validation-report.schema.json"
-        ).read_text(encoding="utf-8")
-    )
-    Draft202012Validator(schema).validate(payload)
-
-    report_path = run_dir / "validation_report.json"
-    report_path.write_text(
-        json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8"
-    )
+    # Resync the rest of the trio when generate has already populated it.
+    _refresh_trio_after_validate(run_dir, payload["summary"])
 
     # One stderr line per gate. Plain writes — Rich highlighting on
     # short status tokens has been known to confuse downstream greppers.

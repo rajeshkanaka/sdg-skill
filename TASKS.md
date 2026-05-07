@@ -223,15 +223,26 @@ The README and getting-started already disclose this honestly: `compose=Works`, 
 
 ### Manifest + provenance
 
-- [ ] **T31** Tests + impl for `sdg_skill/io/manifest.py` (file paths + sha256).
-  - **Status:** Missing.
+- [x] **T31** Tests + impl for `sdg_skill/io/manifest.py` (artefact
+  inventory + sha256 + atomic write). The writer walks `run_dir`,
+  classifies every artefact (`skills`, `csv`, `manifest`,
+  `provenance`, `validation_report`, `eval`), records sha256 and bytes,
+  validates against `specs/schemas/manifest.schema.json` before write,
+  and persists atomically (`.tmp` + `fsync` + `os.replace`). The
+  `generate` and `validate` CLI verbs both call it. (done 2026-05-07,
+  AUTODRIVE-E5)
   - (deps: T18)
-- [ ] **T32** Tests + impl for `sdg_skill/io/provenance.py` — fields:
-  `run_id`, `schema_hash`, `spec_hash`, `prompt_template_version`,
-  `package_version`, `provider`, `model`, `model_version`, `temperature`,
-  `seed`, `started_at_utc`, `finished_at_utc`, `latency_ms`, `usd_cost`,
-  `gate_results_summary`. All values pass through redactor.
-  - **Status:** Missing.
+- [x] **T32** Tests + impl for `sdg_skill/io/provenance.py`. Fields
+  per PLAN §10: `run_id`, `started_at_utc`, `finished_at_utc`,
+  `package_version`, `prompt_template_version`, `schema_sha256`,
+  `spec_sha256`, `skills_sha256`, `code{git_commit, python_version,
+  platform}`, `llm{provider, model, model_version, temperature, top_p,
+  seed, usage{input_tokens, output_tokens, total_tokens}, usd_cost,
+  usd_cost_approximate}`, `timings_ms`, `gate_results_summary`. All
+  string values pass through `redact_str`; `usd_cost` is `Decimal`
+  serialised as a string at the JSON boundary. The writer
+  schema-validates before persisting and writes atomically. (done
+  2026-05-07, AUTODRIVE-E5)
   - (deps: T18, T08)
 
 ### CLI
