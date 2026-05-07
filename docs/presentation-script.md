@@ -1,4 +1,4 @@
-# CTO Presentation Script: sdg-skill Contract Pivot
+# Presentation Script: sdg-skill Contract Pivot
 
 ## 1. Opening (30 seconds)
 

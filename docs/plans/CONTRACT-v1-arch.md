@@ -1,6 +1,6 @@
 # CONTRACT-v1 — Pivot to specs.md-as-input, skills.md-as-output
 
-> Status: proposed · Owner: rajesh · Audience: CTO, principal review · Drafted 2026-04-28
+> Status: proposed · Owner: rajesh · Audience: principal architecture review · Drafted 2026-04-28
 >
 > The pivot inverts our IO contract. Today: `schema.sql → compose → specs.md (LLM prompt)`.
 > Tomorrow: `schema.sql + specs.md (domain contract) + domain pack → compose → skills.md (LLM prompt)`.
@@ -216,7 +216,7 @@ Continuing from T34+ (last live ID per TASKS.md is T48, but T34a–T48 are Phase
 | **T61** | Build `domains/medical/` end-to-end reference pack: pack.yaml + pack.py + 1 schema fixture + 1 specs.md fixture + expected_skills.md snapshot test | `sdg_skill/domains/medical/`, `tests/test_domain_medical.py` | `compose --domain medical --spec medical_specs.md medical_schema.sql` produces snapshot-equivalent skills.md | T59, T60 |
 | **T62** | Update STATE.md + TASKS.md + docs/decisions.md (ADR-004 contract pivot, ADR-005 domain pack mechanism) | governance docs | Files updated; commit `T49–T62: contract pivot Phase A` | T49–T61 |
 
-**Phase A success criterion:** today's `sdg-skill compose schema.sql --out specs.md` flow is **byte-identical** to T34. The new flow `sdg-skill compose schema.sql --spec specs.md --domain medical` works end-to-end with the medical pack. CTO demo tomorrow ships untouched.
+**Phase A success criterion:** today's `sdg-skill compose schema.sql --out specs.md` flow is **byte-identical** to T34. The new flow `sdg-skill compose schema.sql --spec specs.md --domain medical` works end-to-end with the medical pack. The milestone demo tomorrow ships untouched.
 
 ### Phase B — rename specs.md→skills.md, deprecate alias (1 day, +1 week after Phase A)
 
@@ -244,7 +244,7 @@ Each pack is one PR, ~150–250 LOC + fixtures. Independently mergeable.
 
 | # | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|---|
-| **R1** | Phase A composer change subtly breaks today's byte-identical output → CTO demo breaks | medium | critical | T55 acceptance gate is a **golden-file regression** of the current `specs.md` output for all 3 example schemas (toy/library/delta_astra). PR cannot merge if the golden diff is non-empty when `contract=None, pack=generic`. CI enforces. |
+| **R1** | Phase A composer change subtly breaks today's byte-identical output → milestone demo breaks | medium | critical | T55 acceptance gate is a **golden-file regression** of the current `specs.md` output for all 3 example schemas (toy/library/delta_astra). PR cannot merge if the golden diff is non-empty when `contract=None, pack=generic`. CI enforces. |
 | **R2** | JSON Schema for specs.md is over-prescribed → blocks legitimate domain use cases | medium | high | Start with a *permissive* base schema (`additionalProperties: true` for directive `params`, free-form string for `inter_column_rules`). Tighten only after 2+ domain packs ship. |
 | **R3** | Domain pack registry collides with G09 et al. validator naming (G_MED_01 vs G09) | low | medium | See §7. Domain validators live under `sdg_skill/domains/<pack>/pack.py` with prefix `G_<PACK>_<NN>`. Top-level `validator/` keeps G01–G10. The two namespaces never overlap. |
 | **R4** | One-engineer team, 4–5 days for Phase A is tight | high | high | Phase A is **strictly additive**. If T59/T60 (init/validate-spec CLI) slip, T55–T58 alone are shippable as "spec is loadable, composer accepts it" — init/validate-spec land in a follow-up PR. The medical pack (T61) can also slip; without it, the contract is real but unproven. |
@@ -317,7 +317,7 @@ Every field, where it's computed, where it's serialised:
 
 ## 8. Open questions to escalate
 
-1. **Per-column directive vocabulary lock.** The eight kinds (`range`, `enum`, `pattern`, `faker`, `distribution`, `unit`, `null_rate`, plus a future `references_pool`) need a CTO sign-off on naming and parameter shapes before Phase A T49 lands. Renaming after a domain pack ships is expensive.
+1. **Per-column directive vocabulary lock.** The eight kinds (`range`, `enum`, `pattern`, `faker`, `distribution`, `unit`, `null_rate`, plus a future `references_pool`) need sign-off on naming and parameter shapes before Phase A T49 lands. Renaming after a domain pack ships is expensive.
 
 2. **Inter-column rules format.** Free-text strings rendered as §4 bullets is the simplest cut. A structured DSL (e.g. `{when: "amount > 1000", then: "approved_by IS NOT NULL"}`) is principled but doubles the JSON Schema complexity. **Recommendation**: ship free-text in Phase A, add structured DSL in Phase C if user demand emerges.
 
@@ -328,7 +328,7 @@ Every field, where it's computed, where it's serialised:
 
 4. **Contract-pack precedence on conflicts.** If both contract and pack define a directive for `patients.dob`, which wins? **Recommendation**: contract overrides pack (user-authored beats pack-default). Document in ADR-005.
 
-5. **Backward-compat horizon for `specs.md`-as-output.** STATE.md says "one week". Phase B (T63–T66) renames in week +1, deprecates in week +2, removes in week +4. Confirm with CTO whether `--legacy-output-name` should survive longer.
+5. **Backward-compat horizon for `specs.md`-as-output.** STATE.md says "one week". Phase B (T63–T66) renames in week +1, deprecates in week +2, removes in week +4. Confirm whether `--legacy-output-name` should survive longer.
 
 6. **Should `init` introspect the schema for FK pools?** A starter specs.md could pre-populate `references_pool` directives for FK columns. Higher onboarding magic, but couples scaffold to parser internals more tightly. **Recommendation**: yes for FKs and enums (already in ParsedSchema), no for everything else (no inference).
 

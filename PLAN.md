@@ -17,7 +17,7 @@ logic on our side. We do schema parsing, contract validation, prompt
 engineering, output validation (8 release gates), content safety, reflection,
 and provenance. The LLM does the data generation.
 
-## 2. Why this exists (CTO direction, 2026-04-28)
+## 2. Why this exists (design direction, 2026-04-28)
 
 > *Historical note:* Phase 0 used `specs.md` to mean "the prompt to the AI".
 > The permanent vocabulary is now split: `specs.md` is the authored
@@ -41,7 +41,7 @@ provider-agnostic and small. We do **not** depend on `sdg-poc` at runtime.
 
 ## 4. Scope
 
-### In scope (Phase 0 — for CTO meeting 2026-04-29 12:00 IST)
+### In scope (Phase 0 — milestone target 2026-04-29 12:00 IST)
 - CLI: `sdg-skill compose | generate | validate | demo` (+ `--dry-run`).
 - DDL parser sufficient for Delta Astra (~30 tables) using sqlglot.
 - Composer: `ParsedSchema + specs.md` → `skills.md` (Jinja2 over `prompts/base_template.md.j2`).
@@ -310,7 +310,7 @@ extends to four providers × three schemas = 12 cells.
 
 ## 9b. Demo backup plan
 
-The CTO meeting at 2026-04-29 12:00 IST cannot fail because Vertex is
+The milestone demo at 2026-04-29 12:00 IST cannot fail because Vertex is
 slow or down. Mitigations, in order of preference:
 
 1. **Live run.** Default. Demonstrates real LLM-driven generation.

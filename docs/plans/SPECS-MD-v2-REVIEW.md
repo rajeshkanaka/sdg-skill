@@ -16,7 +16,7 @@
 | 4 | Duplicate schema dirs | **Medium** | `schema/contract-v1.schema.json` (311 lines, stale) vs `schemas/contract-v1.schema.json` (411 lines, canonical). Only loose reference to stale: `test_schema.py:19` |
 | 5 | "181 tests" badge unverified | **Medium** | Real `def test_` count ~170; README's own inline breakdown sums to 116 |
 | 6 | SPECS-MD-v2-PLAN partially obsolete | **Medium** | Items 2, 5 shipped (better than spec'd); items 1, 3, 4 template-only; item 6 shipped in degraded `is_pii: boolean` shape with enum drift |
-| 7 | STATE.md stale | **Low** | Cites future-tense CTO meeting (2026-04-29) and last commit `04ab44b` (11 behind HEAD) |
+| 7 | STATE.md stale | **Low** | Cites future-tense milestone (2026-04-29) and last commit `04ab44b` (11 behind HEAD) |
 | 8 | Node 20+ badge unbacked | **Low** | `ui/package.json` has no `engines` field |
 
 ## Recommended sequence

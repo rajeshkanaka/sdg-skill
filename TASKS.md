@@ -13,7 +13,7 @@
 
 - `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 - `(deps: T01, T02)` lists prerequisites
-- `(P0)` Phase 0 must-have for CTO demo · `(P1)` Phase 1 · `(P2)` Phase 2
+- `(P0)` Phase 0 must-have for the demo · `(P1)` Phase 1 · `(P2)` Phase 2
 
 ---
 
@@ -46,7 +46,7 @@ The README and getting-started already disclose this honestly: `compose=Works`, 
 
 ---
 
-## Phase 0 — End-to-end POC for CTO meeting (2026-04-29 12:00 IST)
+## Phase 0 — End-to-end POC milestone (2026-04-29 12:00 IST)
 
 ### Bootstrap (governance + safety nets before any feature code)
 
@@ -210,7 +210,7 @@ The README and getting-started already disclose this honestly: `compose=Works`, 
   - Acceptance: All gates pass; eval-report.md updated.
   - (deps: T35)
 - [ ] **T37** Live run with Vertex Gemini against Delta Astra schema.
-  - **Note:** the original CTO meeting on 2026-04-29 was met by the authoring-tool campaign (Phases A–E), not by the Phase-0 generator runtime. This task is now the post-pivot live demo against the shipped runtime.
+  - **Note:** the original milestone on 2026-04-29 was met by the authoring-tool campaign (Phases A–E), not by the Phase-0 generator runtime. This task is now the post-pivot live demo against the shipped runtime.
   - Acceptance: green `validation_report.json`; cost < $1.00; e2e < 6 min;
     artefacts committed to `docs/demos/<date>-delta-astra/` (`skills.md`,
     manifest, provenance, validation_report, eval.json — **not** raw CSVs).
@@ -220,7 +220,7 @@ The README and getting-started already disclose this honestly: `compose=Works`, 
   if Vertex is down at meeting time.
   - Acceptance: `validate` against the committed dir exits 0.
   - (deps: T37)
-- [ ] **T38** Write `docs/cto-brief.md`: one page covering shipped, green,
+- [ ] **T38** Write `docs/release-brief.md`: one page covering shipped, green,
   deferred, decisions needed. Lists the demo's 3 fallback paths (PLAN §9b).
   - (deps: T37a)
 

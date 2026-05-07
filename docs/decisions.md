@@ -12,8 +12,8 @@
 **Status:** Superseded by ADR-004 for artifact naming; accepted for Phase-0 prompt structure
 
 ### Context
-The CTO clarified that Phase 0 needed a structured prompt artifact any LLM
-could consume to generate data. Phase 0 named that generated artifact
+The design brief clarified that Phase 0 needed a structured prompt artifact
+any LLM could consume to generate data. Phase 0 named that generated artifact
 `specs.md`; ADR-004 supersedes that naming and reserves `specs.md` for the
 authored YAML `DatasetContract`.
 
@@ -39,7 +39,7 @@ Validator gate `G09 skill_well_formed` enforces the contract.
 
 ### Context
 Phase 0 budget is 24 hours. We need one provider working end-to-end for
-the CTO meeting at 2026-04-29 12:00 IST. The user's organisation has
+the milestone target 2026-04-29 12:00 IST. The user's organisation has
 Vertex AI configured with Gemini already.
 
 ### Decision
@@ -90,7 +90,7 @@ bounded by `SDG_SKILL_MAX_REFLECT_ITERATIONS` (default 2).
 ### Context
 
 Phase 0 used `specs.md` to mean the generated prompt/skill artifact. That
-overloaded the CTO pivot vocabulary: the authored YAML `DatasetContract`
+overloaded the pivot vocabulary: the authored YAML `DatasetContract`
 needs its own stable name, and the generated LLM-facing prompt needs a
 different stable name.
 

@@ -16,7 +16,7 @@
 | 4 | Duplicate `schema/` and `schemas/` dirs (Medium) | **Resolved** | `schema/` deleted; only `schemas/contract-v1.schema.json` remains |
 | 5 | "181 tests" badge unverified (Medium) | **Partially resolved** | Badge now says 184; `pytest --collect-only` returns exactly 184. Total correct, sub-bullet labels (`README.md:175`) still off (claims 100+12+7+65; actual split is 94+12+10+3 e2e + 65 legacy) |
 | 6 | SPECS-MD-v2-PLAN partially obsolete (Medium) | **Resolved** | Reconciliation note prepended with item-by-item shipped/deferred/partial table; doc marked "retained for historical context only" (`docs/plans/SPECS-MD-v2-PLAN.md:1-21`) |
-| 7 | STATE.md stale (Low) | **Mostly resolved** | "Right now" block refreshed to Phase E shipped + "Active task: None — campaign closed". Stale CTO-meeting block (2026-04-29) below the refresh remains (`STATE.md:23`) |
+| 7 | STATE.md stale (Low) | **Mostly resolved** | "Right now" block refreshed to Phase E shipped + "Active task: None — campaign closed". Stale milestone block (2026-04-29) below the refresh remains (`STATE.md:23`) |
 | 8 | Node 20+ badge unbacked (Low) | **Resolved** | `"engines": { "node": ">=20" }` added to `ui/package.json` |
 
 ## New issues surfaced this cycle
@@ -27,14 +27,14 @@
 | N2 | Template doesn't document `schema_ref` legacy alias or `columns.<col>.shape` for `core.json` — both used by the canonical filled example | Low | Schema permits at `schemas/contract-v1.schema.json:76,283`; canonical example uses both; template surfaces neither |
 | N3 | Round-trip test only exercises `eq` (1 of 11 documented predicate operators) and skips `null_policy.per_column.mechanism` | Low | Blind spots in the gate; future regressions in those areas slip through |
 | N4 | Template's `extends` example value is `india.cities`, not present in any pack catalogue | Trivial | `docs/specs-template.md:108` — misleading placeholder |
-| N5 | Stale CTO-meeting block in `STATE.md` below the refreshed "Right now" | Trivial | `STATE.md:23` |
+| N5 | Stale milestone block in `STATE.md` below the refreshed "Right now" | Trivial | `STATE.md:23` |
 | N6 | README test-breakdown sub-bullet labels don't match collection split | Trivial | `README.md:175`; total (184) is correct |
 
 ## Recommended next moves
 
 1. **Document the schema-only fields a real engineer hits.** Add `schema_ref` (legacy string alias) and `columns.<col>.shape` (used by `core.json`) to the template's reference card. They are in active use in `examples/delta-astra/expected-specs.md`; omitting them is a documentation gap the next reader trips on. (Closes N2)
 2. **Strengthen the round-trip gate.** Parametrize `<op>` across all 11 predicate operators and round-trip `null_policy.per_column.mechanism`. Both are cheap parametrize blocks; both close blind spots N1 and N3 in one PR.
-3. **Cleanup pass.** Drop the stale CTO-meeting block from `STATE.md`; fix the test-breakdown sub-bullet labels in `README.md` to reflect the actual `pytest --collect-only` split. (Closes N5, N6)
+3. **Cleanup pass.** Drop the stale milestone block from `STATE.md`; fix the test-breakdown sub-bullet labels in `README.md` to reflect the actual `pytest --collect-only` split. (Closes N5, N6)
 
 ## Single-line summary
 

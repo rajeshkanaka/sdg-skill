@@ -1,27 +1,27 @@
 # CONTRACT-v1 — The Universal Data-Generation Contract
 
-> Status: **proposed for CTO sign-off** · Owner: rajesh · Drafted 2026-04-29 · Revision 1
+> Status: **proposed for sign-off** · Owner: rajesh · Drafted 2026-04-29 · Revision 1
 >
 > Companion arch doc (implementation phasing, file inventory): [`CONTRACT-v1-arch.md`](./CONTRACT-v1-arch.md)
 >
 > This document is the **CANONICAL PLAN** for the specs.md-as-input pivot. It captures
 > the universal contract grammar, the JSON Schema that prevents fragmentation, the
 > domain-pack extensibility mechanism, and the two-round principal-architect reflection
-> the CTO requested. The implementation task IDs (T49–T70) live in the arch companion;
+> requested by the design brief. The implementation task IDs (T49–T70) live in the arch companion;
 > the *architecture* lives here.
 
-## How to read this document (fastest path for the CTO)
+## How to read this document (fastest path)
 
-> 1. **Skim §1** (executive summary, one page) — get the punch-line.
+> 1. **Skim §1** (one-page summary) — get the punch-line.
 > 2. **Read §4.4** (the three side-by-side filled-in examples — medical, trading, real-estate) — this is the proof that the universal grammar holds across domains.
-> 3. **Read §14** (open questions for you — sign-off needed on 7 items).
-> 4. **Optional deep dive** — §10 + §11 (the two principal-architect reflection rounds you asked for, with critiques and incorporations spelled out item-by-item).
+> 3. **Read §14** (open decisions — sign-off needed on 7 items).
+> 4. **Optional deep dive** — §10 + §11 (the two principal-architect reflection rounds, with critiques and incorporations spelled out item-by-item).
 > 5. **Optional implementation detail** — §9 + companion arch doc — task-ID timeline.
 
 ## Table of contents
 
-1. [Executive summary (one page)](#1-executive-summary-one-page)
-2. [Problem statement (the CTO's brief, restated)](#2-problem-statement-the-ctos-brief-restated)
+1. [Summary (one page)](#1-summary-one-page)
+2. [Problem statement (the design brief, restated)](#2-problem-statement-the-design-brief-restated)
 3. [Final architecture (post-reflection — preview)](#3-final-architecture-post-reflection--preview)
 4. [The universal contract grammar](#4-the-universal-contract-grammar) — §4.4 has the three side-by-side proof examples
 5. [JSON Schema enforcement (the closed-grammar floor)](#5-json-schema-enforcement-the-closed-grammar-floor)
@@ -33,30 +33,30 @@
 11. [Round 2 — two-principal-architect review (post-R1)](#11-round-2--two-principal-architect-review-post-r1)
 12. [v1 → v2 migration policy](#12-v1--v2-migration-policy-per-architect-bs-r1-critique-b5)
 13. [Final architecture (post-R2 — locked)](#13-final-architecture-post-r2--locked)
-14. [Open questions for CTO (escalation list)](#14-open-questions-for-cto-escalation-list)
-15. [Summary for the meeting (CTO-facing one-pager)](#15-summary-for-the-meeting-cto-facing-one-pager)
+14. [Open decisions (escalation list)](#14-open-decisions-escalation-list)
+15. [Summary for the meeting (one-pager)](#15-summary-for-the-meeting-one-pager)
 
 ---
 
-## 1. Executive summary (one page)
+## 1. Summary (one page)
 
 **The pivot.** Legacy Phase 0 used `specs.md` as *our output*: we read schema.sql and emitted a self-sufficient AI prompt that any LLM consumed. The permanent vocabulary changes that: `specs.md` is now *the team developer's input*, a YAML data-generation contract authored alongside the schema, declaring per-column ranges, enums, distributions, units, and inter-column rules. Our generated deliverable is **skills.md** — the AI-first prompt rendered from `(schema.sql + specs.md + domain pack)`.
 
-**The CTO's hard constraint.** Free-form specs.md across teams = "disaster." Every team must write specs.md against the same fixed grammar. The only freedom is **what values you put into typed slots**, never **what shape the document has**.
+**The hard design constraint.** Free-form specs.md across teams = "disaster." Every team must write specs.md against the same fixed grammar. The only freedom is **what values you put into typed slots**, never **what shape the document has**.
 
 **The architecture in one breath.** We adopt the Kubernetes manifest envelope (`apiVersion / kind / metadata / spec`), validate every contract against a JSON Schema (Draft 2020-12) with `additionalProperties: false` everywhere, expose a closed catalog of generators namespaced by domain (`core.number`, `india.pan_number`, `medical.icd10_code`, `trading.tick_size_aligned`), and let domains contribute via versioned packs pinned by semver in a `requires:` block. Inter-column rules use a closed predicate algebra — eq/ne/lt/in/populated — never an expression DSL. Dataset-level checks are named validators in a separate registry. Provenance flows through a four-way hash chain (schema_hash, spec_hash, skills_hash, pack_version) plus contract_version + model + run_id.
 
 **Why this works across medical, trading, banking, real-estate, image, generic.** The base grammar is universal. Domain richness comes entirely from pack-contributed generators, named validators, and reference-data sets. A medical hospital schema and a Nifty trading schema produce structurally identical specs.md files — only the values differ. The grammar holds.
 
-**Backward compatibility.** Phase A is **strictly additive**. Today's `sdg-skill compose schema.sql --out specs.md` continues to produce a byte-identical artifact (regression-locked in the test suite). The CTO demo runs untouched. After CTO buy-in, Phase B renames the output to skills.md with a `--legacy-output-name` deprecation flag.
+**Backward compatibility.** Phase A is **strictly additive**. Today's `sdg-skill compose schema.sql --out specs.md` continues to produce a byte-identical artifact (regression-locked in the test suite). The milestone demo runs untouched. After approval, Phase B renames the output to skills.md with a `--legacy-output-name` deprecation flag.
 
-**Risk one-liner.** The single highest risk is the JSON Schema being either over-prescribed (blocks legitimate domain use cases — Architect B's R2 critique) or under-prescribed (the disaster the CTO warned about). The mitigation is a strictness budget: closed where it counts (envelope shape, generator names, predicate operators), permissive where intent is unknowable (free-text in `metadata.description`, opaque `params:` for pack-defined named directives validated by the pack's own subschema).
+**Risk one-liner.** The single highest risk is the JSON Schema being either over-prescribed (blocks legitimate domain use cases — Architect B's R2 critique) or under-prescribed (the disaster the design brief warned about). The mitigation is a strictness budget: closed where it counts (envelope shape, generator names, predicate operators), permissive where intent is unknowable (free-text in `metadata.description`, opaque `params:` for pack-defined named directives validated by the pack's own subschema).
 
 ---
 
-## 2. Problem statement (the CTO's brief, restated)
+## 2. Problem statement (the design brief, restated)
 
-The CTO told the user that specs.md must be very well-crafted because:
+The design brief states that specs.md must be very well-crafted because:
 
 1. **Different domains have wildly different seed-data needs.** Medical (ICD-10 codes, lab value reference ranges, age distributions, HIPAA-equivalent PII rules), Banking (account numbers, IFSC codes, AML statuses, transaction audit trails), Trading (NSE tickers, market hours in IST, prices in paise/lakhs/crores not pence, tick-size alignment), Real Estate (Indian metro localities, property types, BHK weighted distributions, log-normal price-area correlations by city tier), Image (MIME types, dimension ranges, EXIF metadata).
 
@@ -64,11 +64,11 @@ The CTO told the user that specs.md must be very well-crafted because:
 
 3. **The contract is the thing that travels.** specs.md must be fillable by domain developers (no prompt engineering, no Python), validatable in CI before any LLM call, and produce identical-shape skills.md across teams. If team A's specs.md and team B's specs.md have different *grammars*, every downstream tool — validators, harvesters, dashboards, audits — fragments. That's the disaster.
 
-4. **Concrete pain examples the CTO gave.**
+4. **Concrete pain examples cited in the brief.**
    - Trading: synthetic trade prices coming back as ₹1, ₹2 instead of realistic Nifty prices (because the LLM had no scale directive). Must be expressible in specs.md as a unit + range + distribution.
    - Medical: only Medisol's clinical lead knows which 50 ICD-10 codes are in scope. Must be expressible as a reference-data subset.
 
-5. **Universal template, fixed contract.** The CTO's exact ask: *"how can this specs.md be generalised so that it will be a fixed contract for every team which, along with the schema they will provide, and it will generate the skills.md."*
+5. **Universal template, fixed contract.** The exact ask: *"how can this specs.md be generalised so that it will be a fixed contract for every team which, along with the schema they will provide, and it will generate the skills.md."*
 
 **Translation into engineering terms.** We need to design a versioned, schema-validated, domain-extensible declarative DSL with these properties:
 
@@ -173,11 +173,11 @@ The diagram of artifact flow after Phase A lands. Detailed grammar in §4, JSON 
 **What we are deliberately NOT building in v1.**
 
 - **No expression DSL.** No Python lambdas, no JSONLogic, no CEL, no SQL fragments. The escalation path is "add a named validator to the next pack release." This is the constraint that survives audits.
-- **No plugin SDK for external pack authors.** Phase A keeps domain packs in our repo, owned by core team. External-pack SDK is a Phase 2+ decision, post-CTO buy-in.
+- **No plugin SDK for external pack authors.** Phase A keeps domain packs in our repo, owned by core team. External-pack SDK is a Phase 2+ decision, post-approval.
 - **No GUI or web editor.** YAML + `yaml-language-server: $schema` directive in the file = VS Code autocomplete + error squiggles. That's the IDE story for v1.
 - **No automatic schema-to-specs round-trip beyond `init` scaffolding.** `sdg-skill init schema.sql --domain medical` writes a 60% starter; the developer writes the rest. We will not try to infer business rules from DDL.
 
-The remainder of this document spells out each decision with worked examples, presents the JSON Schema, walks through the domain-pack mechanism, lists the implementation phases, and runs the two principal-architect reflection rounds the CTO asked for.
+The remainder of this document spells out each decision with worked examples, presents the JSON Schema, walks through the domain-pack mechanism, lists the implementation phases, and runs the two principal-architect reflection rounds called for in the design brief.
 
 ---
 
@@ -320,7 +320,7 @@ spec:
 
 ### 4.3 The closed predicate algebra (cross_column_rules)
 
-The single sharpest design choice. **Free-form expressions are the death-trap every successful DSL avoided.** Mockaroo Formula (JavaScript), dbt's raw-SQL `expression_is_true`, Gretel's Python transforms — all became debugging black holes. The algebra below is the constraint that survives a CTO audit.
+The single sharpest design choice. **Free-form expressions are the death-trap every successful DSL avoided.** Mockaroo Formula (JavaScript), dbt's raw-SQL `expression_is_true`, Gretel's Python transforms — all became debugging black holes. The algebra below is the constraint that survives an audit.
 
 **Operators (closed enum):**
 
@@ -416,7 +416,7 @@ spec:
     - "Real Aadhaar numbers, real PAN numbers, real medical record IDs"
 ```
 
-**(b) Trading — Nifty equity book.**  *(answers the CTO's "₹1 vs lakhs" pain point directly)*
+**(b) Trading — Nifty equity book.**  *(answers the brief's "₹1 vs lakhs" pain point directly)*
 
 ```yaml
 apiVersion: sdg-skill.io/v1
@@ -542,7 +542,7 @@ spec:
     - "Real builder names, real registered property addresses"
 ```
 
-**Reading the three side-by-side.** The envelope is identical. The `requires:` packs differ. The reference data, generators, distributions, cross-column rules, and named validators carry every domain-specific concern. Same grammar, three radically different domains. **The shape holds.** That's the proof the CTO asked for.
+**Reading the three side-by-side.** The envelope is identical. The `requires:` packs differ. The reference data, generators, distributions, cross-column rules, and named validators carry every domain-specific concern. Same grammar, three radically different domains. **The shape holds.** That's the proof the brief asked for.
 
 ---
 
@@ -789,7 +789,7 @@ def load_pack(name: str) -> DomainPack:
     return cls()
 ```
 
-Phase 2 (post-CTO buy-in, external pack authors) gets Python entry-points (`[project.entry-points."sdg_skill.packs"]`) — not v1.
+Phase 2 (post-approval, external pack authors) gets Python entry-points (`[project.entry-points."sdg_skill.packs"]`) — not v1.
 
 ### 6.4 Pack governance (the disaster prevention)
 
@@ -914,12 +914,12 @@ The companion document [`CONTRACT-v1-arch.md`](./CONTRACT-v1-arch.md) carries th
 
 | Phase | Window | Tasks | What ships |
 |---|---|---|---|
-| **A** — additive, demo-safe | 4–5 days, 1 engineer | T49–T62 | Contract types + loader + JSON Schema + validate-spec + scaffold (init) + composer accepts optional Contract + Pack + medical pack reference. **Today's `compose schema.sql` flow byte-identical (regression-locked golden).** CTO demo unaffected. |
+| **A** — additive, demo-safe | 4–5 days, 1 engineer | T49–T62 | Contract types + loader + JSON Schema + validate-spec + scaffold (init) + composer accepts optional Contract + Pack + medical pack reference. **Today's `compose schema.sql` flow byte-identical (regression-locked golden).** Milestone demo unaffected. |
 | **B** — rename, deprecate alias | 1 day, +1 week | T63–T66 | specs.md → skills.md output rename; `--legacy-output-name` flag for one release; prompt_template_version → 2; G09 enforces new frontmatter for v2. |
 | **C** — additional packs | rolling, Phase 1 timeline | T67–T70 | trading, banking, real_estate, image packs. Each pack is one PR (~250 LOC + fixtures). Independently mergeable. |
 | **Phase 1** (separate plan, references this) | 2–3 weeks | — | Harvester, `sdg-skill generate` (LLM-driving CLI), validator chassis runs all `core.*` + pack-contributed validators against parsed CSV output. |
 
-**Phase A success gate.** Same as the arch doc: `sdg-skill compose schema.sql --out specs.md` (no `--spec`) produces byte-identical output to commit `04ab44b` for all three example schemas (toy / library / delta_astra). The CTO meeting on 2026-04-29 12:00 IST runs against this commit.
+**Phase A success gate.** Same as the arch doc: `sdg-skill compose schema.sql --out specs.md` (no `--spec`) produces byte-identical output to commit `04ab44b` for all three example schemas (toy / library / delta_astra). The architecture review on 2026-04-29 12:00 IST runs against this commit.
 
 **Phase A non-goals.** No harvester (Phase 1). No `sdg-skill generate` (Phase 1). No external pack SDK (Phase 2). No GUI editor (never).
 
@@ -927,7 +927,7 @@ The companion document [`CONTRACT-v1-arch.md`](./CONTRACT-v1-arch.md) carries th
 
 ## 10. Round 1 — Two-principal-architect review (reflection)
 
-The CTO asked for "strict 2-principal architect eye review using reflection." I carry two distinct architect personas — one shaped by fintech/regulatory rigor, one shaped by Google-Health/scale-and-governance instincts — and let each rip into the v0 plan above. Their critiques follow verbatim.
+The design brief calls for "strict 2-principal architect eye review using reflection." I carry two distinct architect personas — one shaped by fintech/regulatory rigor, one shaped by Google-Health/scale-and-governance instincts — and let each rip into the v0 plan above. Their critiques follow verbatim.
 
 ### 10.1 Architect A — fintech / Stripe / regulatory lens
 
@@ -989,7 +989,7 @@ After applying all R1 fixes, the architects re-engage. The bar climbs: critiques
 ### 11.1 Architect A — Round 2
 
 > **A6. The byte-identical regression lock is fragile.**
-> Phase A T55 says "current legacy prompt output is byte-identical to commit `04ab44b`." That's a great gate for the CTO demo, but it locks the prompt template against legitimate evolution. Six weeks from now, when someone improves §5's failure-recovery rules, the lock fires and they think they broke something. **Fix:** scope the byte-identity lock to the *generic-zero-config code path only* (i.e., `compose schema.sql` with no `--spec` and `domain=generic`). When the template legitimately evolves, regenerate the golden via `REGEN=1`. Document the workflow clearly in the test docstring.
+> Phase A T55 says "current legacy prompt output is byte-identical to commit `04ab44b`." That's a great gate for the milestone demo, but it locks the prompt template against legitimate evolution. Six weeks from now, when someone improves §5's failure-recovery rules, the lock fires and they think they broke something. **Fix:** scope the byte-identity lock to the *generic-zero-config code path only* (i.e., `compose schema.sql` with no `--spec` and `domain=generic`). When the template legitimately evolves, regenerate the golden via `REGEN=1`. Document the workflow clearly in the test docstring.
 >
 > **A7. Validators ship in pack.py with no schema for their `failures:` payload.**
 > Your `ValidationResult` dataclass returns `failures: list[dict]`. What's in those dicts? `medical.bmi_sanity` returns `{row_id, bmi, h, w}`. `core.foreign_key` returns... whatever. There's no schema. Two consequences: dashboards built on top can't be reliable; cross-pack assertions in tests get fragile. **Fix:** define a `FailureRecord` typed dict per validator-kind, validated by JSON Schema, contributed by the pack. The Phase A stub harvester emits a `validation_summary.json` whose schema is itself versioned.
@@ -1011,8 +1011,8 @@ After applying all R1 fixes, the architects re-engage. The bar climbs: critiques
 > **B8. `compose_meta.json` schema isn't pinned to a JSON Schema in your plan.**
 > You added new keys (`pack_versions`, `contract_version`, `skills_hash`). What's the schema for compose_meta.json itself? If dashboards consume it, they need a contract. Add `specs/schemas/compose-meta-v1.schema.json` and lint compose_meta.json against it in CI. Also: ship a tiny example file in `specs/examples/` for tooling authors.
 >
-> **B9. The CTO's "fixed contract" mandate is partially satisfied.**
-> The grammar is fixed, but the *semantic* meaning of fields varies by pack — `medical.icd10_code` and `trading.tick_size_aligned` are both `validators[].kind` entries with no shared semantics. That's correct (it's the closed-extension-via-pack model), but the CTO will ask: "if all contracts use the same grammar, can I lint the entire fleet uniformly?" Answer: yes for shape, no for semantics — and document this distinction explicitly. Add a §13 paragraph: *fleet-level governance via shape; per-domain governance via pack-owned validators.*
+> **B9. The "fixed contract" mandate is partially satisfied.**
+> The grammar is fixed, but the *semantic* meaning of fields varies by pack — `medical.icd10_code` and `trading.tick_size_aligned` are both `validators[].kind` entries with no shared semantics. That's correct (it's the closed-extension-via-pack model), but a reviewer will ask: "if all contracts use the same grammar, can I lint the entire fleet uniformly?" Answer: yes for shape, no for semantics — and document this distinction explicitly. Add a §13 paragraph: *fleet-level governance via shape; per-domain governance via pack-owned validators.*
 >
 > **B10. The `relative_to:` directive in `core.date_offset` only allows in-table references.**
 > What about cross-table date relationships? "tblVisits.start_date >= tblPatients.dob + 18 years"? v1 cannot express this. **Recommendation:** explicit non-goal in v1; escalate to a pack-named validator (`medical.adult_visit_temporality`). Document this so domain teams aren't surprised. v2 may add cross-table date offsets if real demand emerges.
@@ -1028,7 +1028,7 @@ After applying all R1 fixes, the architects re-engage. The bar climbs: critiques
 | **B6** (pack governance for 4th-team scenario) | **Fix.** v1 supports `x-` prefix one-off generators with lint warning. The warning text says: "Non-standard generator `x-foo`. This contract may not survive a pack upgrade. File a PR upstream if this generator is broadly useful." Document in §6.4. |
 | **B7** (validator count + cost cap) | **Fix.** Schema enforces `validators:` ≤ 25 entries. Harvester logs per-validator wall-clock and warns at > 30s. Document the cap in §4.2 + §5.1. |
 | **B8** (compose_meta.json schema) | **Fix.** New file: `specs/schemas/compose-meta-v1.schema.json`. CI validates `compose_meta.json` against it on every `compose` run. Example file in `specs/examples/compose-meta-example.json`. New T54b task. |
-| **B9** (fleet vs per-domain governance) | **Fix.** Add explicit paragraph (§13.1) clarifying shape-level uniformity vs semantic-level pack-owned governance. Frame for CTO: "every team's specs.md is structurally identical; semantic meaning is owned by the pack maintainer (us, in v1)." |
+| **B9** (fleet vs per-domain governance) | **Fix.** Add explicit paragraph (§13.1) clarifying shape-level uniformity vs semantic-level pack-owned governance. Framing: "every team's specs.md is structurally identical; semantic meaning is owned by the pack maintainer (us, in v1)." |
 | **B10** (cross-table date offsets) | **Fix.** Documented v1 non-goal. Pattern is: pack-named validator (e.g., `medical.adult_visit_temporality`) for cross-table temporal rules. v2 conversation if real demand emerges. |
 
 ---
@@ -1073,7 +1073,7 @@ After both reflection rounds, the architecture stabilizes on the following invar
 | **Domain rules in §4** | pack maintainer | `pack.yaml.domain_rules`, lint-checked |
 | **Per-project values** | project's domain developer | their own specs.md |
 
-**The CTO's mandate restated:** every team's specs.md is **structurally identical** (same envelope, same closed grammar) — that's fleet-level governance. Within that envelope, per-domain meaning is **owned by the pack maintainer** — that's pack-level governance. Within a pack's catalog, per-project values are **filled in by the domain developer** — that's project-level customization. Three-layer governance, top-down ownership, no fragmentation.
+**The mandate restated:** every team's specs.md is **structurally identical** (same envelope, same closed grammar) — that's fleet-level governance. Within that envelope, per-domain meaning is **owned by the pack maintainer** — that's pack-level governance. Within a pack's catalog, per-project values are **filled in by the domain developer** — that's project-level customization. Three-layer governance, top-down ownership, no fragmentation.
 
 ### 13.2 What the locked v1 grammar contains (final list)
 
@@ -1105,13 +1105,13 @@ Top-level: `apiVersion`, `kind`, `metadata`, `requires`, `spec` (all required, a
 
 ---
 
-## 14. Open questions for CTO (escalation list)
+## 14. Open decisions (escalation list)
 
-These are the items I'd raise in tomorrow's meeting before T49 starts. Each has a recommended answer; the CTO's call.
+These are the items to raise at tomorrow's review before T49 starts. Each has a recommended answer; final call sits with the reviewer.
 
-1. **Per-column generator vocabulary lock.** The core catalog (`core.number`, `core.date`, `core.date_offset`, `core.datetime`, `core.enum_ref`, `core.pattern`, `core.uuid`, `core.boolean`) is locked at start of Phase A. Renaming after a domain pack ships is expensive. **My recommendation:** lock these eight; everything domain-specific goes in `<pack>.*`. CTO signs off on the eight.
+1. **Per-column generator vocabulary lock.** The core catalog (`core.number`, `core.date`, `core.date_offset`, `core.datetime`, `core.enum_ref`, `core.pattern`, `core.uuid`, `core.boolean`) is locked at start of Phase A. Renaming after a domain pack ships is expensive. **My recommendation:** lock these eight; everything domain-specific goes in `<pack>.*`. Sign-off needed on the eight.
 
-2. **Phase A scope vs Phase 1 separation.** Phase A ships contract + scaffold + medical pack + stub harvester. It does NOT ship `sdg-skill generate` (LLM-driving CLI). Should Phase A also include a minimal generate command (Vertex Gemini Flash 2.5 only, no FakeClient orchestration), or is the manual-paste demo sufficient until Phase 1? **My recommendation:** Phase A stays manual-paste; Phase 1 ships generate. Faster path to CTO buy-in.
+2. **Phase A scope vs Phase 1 separation.** Phase A ships contract + scaffold + medical pack + stub harvester. It does NOT ship `sdg-skill generate` (LLM-driving CLI). Should Phase A also include a minimal generate command (Vertex Gemini Flash 2.5 only, no FakeClient orchestration), or is the manual-paste demo sufficient until Phase 1? **My recommendation:** Phase A stays manual-paste; Phase 1 ships generate. Faster path to approval.
 
 3. **Backward-compat horizon for `specs.md`-as-output.** Phase B renames in week +1, deprecates alias in week +2, removes in week +4. Confirm this aligns with rollout to the medical / trading / banking client teams. If any team hasn't onboarded by week +4, the deprecation slips.
 
@@ -1121,21 +1121,21 @@ These are the items I'd raise in tomorrow's meeting before T49 starts. Each has 
 
 6. **Compliance audit cadence.** Provenance hash chain enables full replay. How often does the medical / banking team audit? Monthly? Quarterly? Per dataset? **My recommendation:** per-dataset for medical (every harvest run gets a signed `validation_summary.json`); monthly aggregate for banking. Capture in pack-level documentation.
 
-7. **The `domain_rules` free-text lint.** v1 ships free-text per Architect B's R1; v2 structures them. Set the v2 trigger: when 3+ packs exist or 6 months elapsed, whichever first. CTO confirms timeline.
+7. **The `domain_rules` free-text lint.** v1 ships free-text per Architect B's R1; v2 structures them. Set the v2 trigger: when 3+ packs exist or 6 months elapsed, whichever first. Confirm timeline at sign-off.
 
 ---
 
-## 15. Summary for the meeting (CTO-facing one-pager)
+## 15. Summary for the meeting (one-pager)
 
-If the CTO reads only this section, they should leave with:
+A reader who skims only this section should leave with:
 
 - **Yes, we can build a universal specs.md template.** It uses the Kubernetes manifest envelope (`apiVersion / kind / metadata / spec`), enforced by a JSON Schema (Draft 2020-12) with `additionalProperties: false` everywhere. Every team's specs.md is structurally identical; per-domain richness comes from versioned packs (Terraform-style `requires:` block). Three side-by-side worked examples (medical, trading, real-estate) prove the grammar holds across verticals.
 
-- **The CTO's "1 rupee vs lakhs" pain is solved.** Per-column `unit:` and `scale:` directives compile into explicit LLM directives. Trading contracts say `money: { currency: INR, scale: paise }` and the rendered skills.md instructs the LLM to emit prices as integer paise.
+- **The brief's "1 rupee vs lakhs" pain is solved.** Per-column `unit:` and `scale:` directives compile into explicit LLM directives. Trading contracts say `money: { currency: INR, scale: paise }` and the rendered skills.md instructs the LLM to emit prices as integer paise.
 
 - **The "fragmentation disaster" is contained by closed grammar.** Free-form is permitted ONLY in `metadata.description` and `banned[]` — both surfaced to the LLM, neither parsed by tools. Everything else is closed enums, regex-validated tags, or pack-owned subschemas.
 
-- **Today's CTO demo runs unchanged.** Phase A is strictly additive. The current `compose schema.sql --out specs.md` flow is byte-identical-locked in CI. The pivot's full power lights up only when `--spec` is passed.
+- **Today's milestone demo runs unchanged.** Phase A is strictly additive. The current `compose schema.sql --out specs.md` flow is byte-identical-locked in CI. The pivot's full power lights up only when `--spec` is passed.
 
 - **4–5 days to Phase A merge** (T49–T62), 1 engineer. Phase B (rename) is +1 week, 1 day. Each new domain pack is one PR, ~250 LOC.
 

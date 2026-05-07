@@ -860,7 +860,7 @@ Plan the public artefact set. Two deliverables:
    --provider vertex (with Vertex env exported). Commit artefacts (skills.md,
    manifest.json, provenance.json, validation_report.json, eval.json) to
    docs/demos/<UTC date>-delta-astra/. Do NOT commit raw CSVs (privacy + size).
-2. Brief: docs/cto-brief.md (one page): shipped, green, deferred, decisions
+2. Brief: docs/release-brief.md (one page): shipped, green, deferred, decisions
    needed, the three demo fallback paths (PLAN.md §9b).
 
 Replay rehearsal: confirm `uv run sdg-skill validate docs/demos/<date>-delta-astra/`
@@ -887,13 +887,13 @@ Step 2: Copy runs/<id>/{skills.md,manifest.json,provenance.json,
 Step 3: Run the replay rehearsal:
           uv run sdg-skill validate docs/demos/<date>-delta-astra/
         Capture into docs/demos/<date>-delta-astra/replay.txt.
-Step 4: Author docs/cto-brief.md (≤ 80 lines, bullet-led, neutral tone).
+Step 4: Author docs/release-brief.md (≤ 80 lines, bullet-led, neutral tone).
 
 Acceptance:
 - docs/demos/<date>-delta-astra/ contains: skills.md, manifest.json,
   provenance.json, validation_report.json, eval.json, replay.txt.
 - replay.txt shows green G01–G10.
-- docs/cto-brief.md is one page (≤ 80 lines), bullet-led, neutral tone.
+- docs/release-brief.md is one page (≤ 80 lines), bullet-led, neutral tone.
 - usd_cost recorded in provenance.json < $1.00; wall-clock < 6 min.
 ```
 
@@ -955,7 +955,7 @@ The campaign is **done** — and only done — when **every** item below holds s
 4. `uv run sdg-skill validate docs/demos/<date>-delta-astra/` exits 0 from the committed live-Vertex artefacts (offline; zero network egress).
 5. The README's status block lists `compose=Works`, `validate=Works (G01–G10)`, `generate=Works (provider: vertex)`, `demo=Works (provider: vertex)` — no `Partial`, `Stub`, `fake`, or `dry-run` labels anywhere.
 6. `evals/history.jsonl` contains at least 3 lines from the live Vertex eval across the three schemas (toy, library, delta_astra).
-7. `docs/cto-brief.md` exists and is one page (≤ 80 lines).
+7. `docs/release-brief.md` exists and is one page (≤ 80 lines).
 8. `pr-review-guardian-elite` review has no remaining BLOCKERs.
 9. STATE.md "Active task" reads "None — ESSENTIALS-NEXT campaign closed".
 10. `grep -RIn -E "(--provider )?(fake|mock|dry-run)" sdg_skill/ README.md cli/ backend/` returns no hits inside source files or docs (only matches inside `tests/_fixtures/` and historical commit messages, which are out of scope for this grep).

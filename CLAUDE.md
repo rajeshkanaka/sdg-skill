@@ -46,7 +46,7 @@
 8. **DDL-derived strings are untrusted.** Composer escapes them and wraps
    them as data, not instructions. See PLAN.md §5b.
 9. **No reflector in Phase 0.** Reflector is T42; do not implement it before
-   the CTO meeting.
+   the milestone target.
 10. **No Postgres dependency.** Validator is pure Python. The whole point
     is portability.
 
