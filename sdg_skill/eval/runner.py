@@ -40,6 +40,7 @@ __all__ = [
     "EvalResult",
     "EvalRow",
     "UnknownProviderError",
+    "append_row_from_outcome",
     "render_report",
     "run_eval",
 ]
@@ -205,6 +206,52 @@ def _build_client(client_factory: Callable[[], LLMClient] | None) -> LLMClient:
 # ---------------------------------------------------------------------------
 # Metric extraction
 # ---------------------------------------------------------------------------
+
+
+def append_row_from_outcome(
+    *,
+    schema: str,
+    provider: str,
+    workspace: Path,
+    outcome: PipelineOutcome,
+) -> Path:
+    """Append one eval row from a completed pipeline outcome.
+
+    Computes the nine PLAN-section-9 metrics from the outcome, schema-
+    validates, append-emits one JSON line to
+    ``<workspace>/evals/history.jsonl``, and regenerates
+    ``<workspace>/docs/eval-report.md`` from the cumulative history. The
+    return value is the history file path.
+
+    The schema name must be one of the eval fleet keys
+    (``toy_2tables``, ``library``, ``delta_astra``); any other value
+    raises :class:`UnknownProviderError`. Same for the provider name —
+    Phase 0 accepts ``vertex`` only.
+
+    Demo runs that target a schema outside the fleet should not call
+    this helper; the eval contract pins the row's ``schema`` enum.
+    """
+    if schema not in _KNOWN_SCHEMAS:
+        raise UnknownProviderError(
+            f"schema {schema!r} is not in the eval fleet "
+            f"(known: {list(_KNOWN_SCHEMAS)})"
+        )
+    if provider.strip().lower() not in _SUPPORTED_PROVIDERS_PHASE_0:
+        raise UnknownProviderError(
+            f"--provider {provider!r} is not supported. "
+            "Phase 0 supports only 'vertex'; "
+            "anthropic, openai, ollama land in Phase 1."
+        )
+
+    row = _row_from_outcome(schema, provider.strip().lower(), outcome)
+    workspace = workspace.resolve()
+    history_path = workspace / "evals" / "history.jsonl"
+    history_path.parent.mkdir(parents=True, exist_ok=True)
+    _append_history_row(history_path, row)
+    report_md_path = workspace / "docs" / "eval-report.md"
+    report_md_path.parent.mkdir(parents=True, exist_ok=True)
+    _write_markdown_report(report_md_path, history_path)
+    return history_path
 
 
 def _row_from_outcome(schema: str, provider: str, outcome: PipelineOutcome) -> EvalRow:

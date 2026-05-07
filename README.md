@@ -5,7 +5,7 @@
 **From a database schema, produce a checked-in data contract and a portable skill that any capable language model can follow to generate constraint-valid synthetic data.**
 
 [![apiVersion](https://img.shields.io/badge/contract-sdg--skill.io%2Fv1-7b1fa2)](./schemas/contract-v1.schema.json)
-[![Tests](https://img.shields.io/badge/tests-184%20passing-success)](#run-the-tests)
+[![Tests](https://img.shields.io/badge/tests-304%20passing-success)](#run-the-tests)
 [![Reportcard](https://img.shields.io/badge/grade-B%2B-388e3c)](./reportcard.md)
 [![Python](https://img.shields.io/badge/python-3.11%2B-1976d2)](./pyproject.toml)
 [![Node](https://img.shields.io/badge/node-20%2B-43853d)](./ui/package.json)
@@ -147,7 +147,7 @@ The composer reads `schema.sql + specs.md` and writes `skills.md`. The artifact 
 uv run sdg-skill generate runs/<id>/skills.md --provider vertex
 ```
 
-Supported providers: `vertex`, `anthropic`, `openai`, `ollama`, plus a deterministic `fake` for offline tests. The model emits one block of rows per table, in foreign-key-aware topological order. (Note: `generate` is a stub in the current Phase 0 runtime — the wiring lands in the next milestone. The composer and validator paths work today.)
+Phase 0 ships the `vertex` provider only (Gemini 3 Flash Preview at `GOOGLE_CLOUD_LOCATION="global"`; see ADR-014). `anthropic`, `openai`, and `ollama` are reserved for Phase 1; the CLI rejects them with a typed Phase-1 message. The model emits one block of rows per table, in foreign-key-aware topological order, with parent-pool propagation across the topo walk.
 
 ### 6. Validate the output
 
@@ -156,7 +156,7 @@ Supported providers: `vertex`, `anthropic`, `openai`, `ollama`, plus a determini
 uv run sdg-skill validate runs/<id>/
 ```
 
-Ten release gates run in pure Python — row counts, FK orphans, uniques, enum membership, scoped URLs, exclusive-parent rules, distributions, null rates, skill-file structure, content safety. Currently `sdg-skill validate` runs gate **G09** (`skill_well_formed`) only; gates G01–G08 and G10 are scheduled work. Any failed gate blocks the run; the report names the gate, the table, and the offending rows.
+Ten release gates run in pure Python: row counts, FK orphans, uniques, enum membership, exclusive-parent rules, scoped URLs, distributions, null rates, skill-file structure, and content safety. The orchestrator walks G01..G10 in order and emits a typed pass / fail / skip per gate. A scope-skip is the right answer for a contract that does not declare the relevant block (for example, G05 skips when no `xor_parent` block is present). Any failed gate blocks the run; the report names the gate, the table, and the offending rows.
 
 ### 7. Inspect the run
 
@@ -167,8 +167,7 @@ runs/<run-id>/
 ├── data/                     # CSV per table, FK-consistent
 ├── manifest.json             # files + sha256
 ├── provenance.json           # model, version, hashes, timings, cost
-├── validation_report.json    # G01–G10 results
-└── eval.json                 # quality score
+└── validation_report.json    # G01–G10 results
 ```
 
 ---
@@ -190,7 +189,7 @@ make authoring-unit     # unit only (sub-second)
 make test               # original Phase-0 skill-runtime tests
 ```
 
-Current state: **213 tests passing**.
+Current state: **304 tests passing** (303 offline + 1 network-gated probe). One demo at `docs/demos/2026-05-07-delta-astra/` replays offline with zero network egress.
 
 ---
 
@@ -243,7 +242,7 @@ A run is green only when every applicable gate passes.
 | `specs.md` | The authored YAML `DatasetContract`. Closed grammar, JSON-Schema-validated. |
 | `skills.md` | The generated, versioned, hash-bound skill that the language model follows. |
 | **gate** | One of `G01`–`G10`. A run is green only when every applicable gate passes. |
-| **provider** | The language-model backend used at generation time (`vertex`, `anthropic`, `openai`, `ollama`, `fake`). |
+| **provider** | The language-model backend used at generation time. Phase 0 ships `vertex` only; `anthropic`, `openai`, and `ollama` are Phase 1 reservations and rejected with a typed message. |
 | **run** | One end-to-end invocation. Identified by `<UTC-date>-<UTC-time>Z-<8 hex>`. |
 
 ---

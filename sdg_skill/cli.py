@@ -34,6 +34,7 @@ import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import typer
 from rich.console import Console
@@ -1034,6 +1035,40 @@ def demo(
     # provenance.gate_results_summary reflects the run.
     _refresh_trio_after_validate(run_dir, payload["summary"])
 
+    # Append one row to evals/history.jsonl + regenerate
+    # docs/eval-report.md when the schema is a member of the eval fleet
+    # (toy_2tables / library / delta_astra). Out-of-fleet schemas skip
+    # the append because the eval-report schema pins the schema enum.
+    history_appended_to: Path | None = None
+    schema_stem = schema_path.stem
+    fleet_schemas = ("toy_2tables", "library", "delta_astra")
+    if schema_stem in fleet_schemas:
+        from sdg_skill.eval._pipeline import PipelineOutcome
+        from sdg_skill.eval.runner import (
+            append_row_from_outcome as _append_eval_row,
+        )
+
+        outcome = PipelineOutcome(
+            run_id=run_id,
+            run_dir=run_dir,
+            started_at_utc=started_at_utc,
+            finished_at_utc=finished_at_utc,
+            generation=result,
+            validation_report_dict=payload,
+            validation_report=report,
+            llm_block=llm_block,
+            rows_emitted=rows_emitted,
+        )
+        try:
+            history_appended_to = _append_eval_row(
+                schema=schema_stem,
+                provider=provider_normalised,
+                workspace=Path.cwd(),
+                outcome=outcome,
+            )
+        except Exception as exc:  # noqa: BLE001 — eval append is best-effort.
+            err.print(f"[yellow]warning:[/yellow] could not append eval row: {exc}")
+
     elapsed_seconds = time.monotonic() - started_wall
 
     summary_table = Table(title=f"demo summary — {run_id}", show_lines=False)
@@ -1058,7 +1093,10 @@ def demo(
         raise typer.Exit(code=2)
 
 
-def _synthesise_contract_from_parsed(parsed, rows_target: int) -> dict:
+def _synthesise_contract_from_parsed(
+    parsed: Any,
+    rows_target: int,
+) -> dict[str, Any]:
     """Build a minimal DatasetContract dict from a parsed schema.
 
     The dict carries only the fields the gate orchestrator strictly
@@ -1091,4 +1129,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    sys.exit(main() or 0)
+    main()
+    sys.exit(0)
