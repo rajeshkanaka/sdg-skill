@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sdg-skill-authoring-cli"
+version = "0.1.0"
+description = "CLI wizard for authoring sdg-skill DatasetContract (specs.md) files."
+readme = "../README.md"
+requires-python = ">=3.11"
+license = { text = "Proprietary" }
+authors = [{ name = "Rajesh Pandhare", email = "pandharerajesh@gmail.com" }]
+dependencies = [
+    "questionary>=2.0",
+    "rich>=13.7",
+    "typer>=0.12",
+    "sdg-skill-authoring-backend",
+]
+
+[project.scripts]
+sdg-skill = "sdg_skill_cli.wizard:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["sdg_skill_cli"]

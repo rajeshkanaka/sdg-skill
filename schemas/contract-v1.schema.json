@@ -1,0 +1,311 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sdg-skill.io/schema/contract-v1.schema.json",
+  "title": "sdg-skill specs.md DatasetContract — v1",
+  "description": "JSON Schema for authored sdg-skill specs.md files. Validates the closed DatasetContract grammar: fixed envelope, controlled vocabulary for generators / operators / distributions, no free-form expressions. A YAML file written against this schema is rejected if it invents keys, uses unknown operators, or references generators outside the resolved pack catalog.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+
+    "apiVersion": {
+      "const": "sdg-skill.io/v1",
+      "description": "Locked to v1. v2 will be a separate schema URL."
+    },
+
+    "kind": {
+      "const": "DatasetContract",
+      "description": "Locked. The only kind in v1."
+    },
+
+    "metadata": { "$ref": "#/$defs/Metadata" },
+    "requires": { "$ref": "#/$defs/Requires" },
+    "spec":     { "$ref": "#/$defs/Spec" }
+  },
+
+  "$defs": {
+
+    "Metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description", "owner"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$",
+          "description": "Lowercase letters, digits, dashes. 3-64 chars."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 20,
+          "description": "Free-form paragraph the LLM reads. One of only two free-text fields."
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 2,
+          "description": "Team or user handle to contact when generated data looks wrong."
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Free-form tag values for dashboards."
+        }
+      }
+    },
+
+    "Requires": {
+      "type": "object",
+      "minProperties": 0,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^(\\^|~)?[0-9]+\\.[0-9]+\\.[0-9]+$",
+        "description": "Semver pin: ^x.y.z (compatible), ~x.y.z (patch-only), or x.y.z (exact)."
+      },
+      "description": "Pack name → semver pin. Each pack contributes generators, validators, and reference sets."
+    },
+
+    "Spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_ref", "tables"],
+      "properties": {
+        "schema_ref":      { "type": "string", "description": "Relative path to the DDL." },
+        "defaults":        { "$ref": "#/$defs/Defaults" },
+        "reference_data":  { "$ref": "#/$defs/ReferenceData" },
+        "tables":          { "$ref": "#/$defs/Tables" },
+        "relationships":   { "type": "array", "items": { "$ref": "#/$defs/Relationship" } },
+        "validators":      { "type": "array", "items": { "$ref": "#/$defs/Validator" } },
+        "banned":          { "type": "array", "items": { "type": "string" }, "description": "Hard 'do not invent' English bullets surfaced verbatim to the LLM." }
+      }
+    },
+
+    "Defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "locale":      { "type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$" },
+        "currency":    { "type": "string", "pattern": "^[A-Z]{3}$", "description": "ISO 4217." },
+        "units":       { "$ref": "#/$defs/Units" },
+        "date_window": { "$ref": "#/$defs/DateTuple" },
+        "null_rate":   { "type": "number", "minimum": 0, "maximum": 1 },
+        "pii_policy":  { "enum": ["synthetic", "redacted", "none-allowed"] }
+      }
+    },
+
+    "Units": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "money":    {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["currency", "scale"],
+          "properties": {
+            "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+            "scale":    { "enum": ["paise", "rupees", "cents", "dollars"] }
+          }
+        },
+        "area":     {
+          "type": "object", "additionalProperties": false, "required": ["unit"],
+          "properties": { "unit": { "enum": ["sq_ft", "sq_m", "acre", "hectare"] } }
+        },
+        "mass":     {
+          "type": "object", "additionalProperties": false, "required": ["unit"],
+          "properties": { "unit": { "enum": ["kg", "g", "lb", "oz"] } }
+        },
+        "distance": {
+          "type": "object", "additionalProperties": false, "required": ["unit"],
+          "properties": { "unit": { "enum": ["km", "mi", "m", "ft"] } }
+        }
+      }
+    },
+
+    "ReferenceData": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/ReferenceSet" },
+      "description": "Named reusable value sets. Key is the set name (used by core.enum_ref via ref:)."
+    },
+
+    "ReferenceSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind":    { "enum": ["enum", "calendar"] },
+        "extends": { "type": "string", "description": "Pack-provided base set; APPEND-only in v1." },
+        "values":  { "type": "array", "items": { "type": ["string", "number", "boolean"] } }
+      }
+    },
+
+    "Tables": {
+      "type": "object",
+      "minProperties": 1,
+      "patternProperties": {
+        "^tbl[A-Za-z0-9_]+$": { "$ref": "#/$defs/TableSpec" }
+      },
+      "additionalProperties": false,
+      "description": "Keys are table names; convention is the `tbl` prefix."
+    },
+
+    "TableSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rows":               { "type": "integer", "minimum": 1 },
+        "diversity":          { "type": "array", "items": { "$ref": "#/$defs/DiversityRule" } },
+        "columns":            { "type": "object", "additionalProperties": { "$ref": "#/$defs/ColumnSpec" } },
+        "cross_column_rules": { "type": "array", "items": { "$ref": "#/$defs/CrossColumnRule" } }
+      }
+    },
+
+    "DiversityRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "column"],
+      "properties": {
+        "kind":   { "enum": ["cover_all_values", "span_window", "span_values"] },
+        "column": { "type": "string" }
+      }
+    },
+
+    "ColumnSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generator"],
+      "properties": {
+        "generator":   { "$ref": "#/$defs/GeneratorRef" },
+        "minimum":     { "type": ["number", "string"] },
+        "maximum":     { "type": ["number", "string"] },
+        "distribution":{ "$ref": "#/$defs/Distribution" },
+        "window":      {
+          "oneOf": [
+            { "$ref": "#/$defs/DateTuple" },
+            { "$ref": "#/$defs/DatetimeStruct" }
+          ]
+        },
+        "weighting":   { "enum": ["weekday-skewed", "uniform"] },
+        "relative_to": { "type": "string" },
+        "offset":      { "type": "object" },
+        "unit":        { "type": "string" },
+        "ref":         { "type": "string" },
+        "values":      { "type": "array" },
+        "pattern":     { "type": "string" },
+        "shape":       { "type": "string", "description": "Free-form shape hint for core.json columns." },
+        "null_rate":   { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+
+    "GeneratorRef": {
+      "type": "string",
+      "pattern": "^(core|india|medical|trading|real_estate|image)\\.[a-z][a-z0-9_]*$",
+      "description": "namespace.name. Namespace must come from a resolved pack. The runtime validator additionally rejects names that the resolved pack does not export."
+    },
+
+    "Distribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind":        { "enum": ["normal", "log_normal", "uniform", "poisson", "weighted", "bernoulli"] },
+        "mean":        { "type": "number" },
+        "stddev":      { "type": "number" },
+        "mean_log":    { "type": "number" },
+        "stddev_log":  { "type": "number" },
+        "weights":     { "type": "array", "items": { "type": "number" } }
+      }
+    },
+
+    "DateTuple": {
+      "type": "array",
+      "minItems": 2, "maxItems": 2,
+      "items": { "type": "string", "format": "date" },
+      "description": "Lower bound, upper bound. ISO-8601."
+    },
+
+    "DatetimeStruct": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["calendar_ref", "time_of_day", "timezone"],
+      "properties": {
+        "calendar_ref": { "type": "string", "description": "A reference_data set name, or 'gregorian'." },
+        "time_of_day":  {
+          "type": "array", "minItems": 2, "maxItems": 2,
+          "items": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" }
+        },
+        "timezone":     { "type": "string", "description": "IANA timezone (e.g. Asia/Kolkata). Not legacy abbreviations like IST." }
+      }
+    },
+
+    "CrossColumnRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["when", "then"],
+      "properties": {
+        "when": { "$ref": "#/$defs/Predicate" },
+        "then": { "$ref": "#/$defs/Predicate" }
+      }
+    },
+
+    "Predicate": {
+      "oneOf": [
+        { "$ref": "#/$defs/PredicateAtom" },
+        {
+          "type": "object", "additionalProperties": false, "required": ["all"],
+          "properties": { "all": { "type": "array", "items": { "$ref": "#/$defs/PredicateAtom" }, "minItems": 1 } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["any"],
+          "properties": { "any": { "type": "array", "items": { "$ref": "#/$defs/PredicateAtom" }, "minItems": 1 } }
+        }
+      ],
+      "description": "Either a single atom or a flat all:/any: list. One level of composition only."
+    },
+
+    "PredicateAtom": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["column"],
+      "properties": {
+        "column":    { "type": "string" },
+        "eq":        {},
+        "ne":        {},
+        "in":        { "type": "array" },
+        "not_in":    { "type": "array" },
+        "lt":        { "type": ["number", "string"] },
+        "lte":       { "type": ["number", "string"] },
+        "gt":        { "type": ["number", "string"] },
+        "gte":       { "type": ["number", "string"] },
+        "populated": { "type": "boolean" },
+        "is_null":   { "type": "boolean" },
+        "matches":   { "type": "string" }
+      },
+      "description": "Exactly one operator key beyond `column` is expected. The runtime validator enforces this; JSON Schema cannot easily express 'exactly one of N siblings' across a large set."
+    },
+
+    "Relationship": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "child", "parent", "mean", "distribution"],
+      "properties": {
+        "kind":         { "const": "rows_per_parent" },
+        "child":        { "type": "string" },
+        "parent":       { "type": "string" },
+        "mean":         { "type": "number", "exclusiveMinimum": 0 },
+        "distribution": { "enum": ["poisson", "bernoulli", "uniform"] }
+      }
+    },
+
+    "Validator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind":   {
+          "type": "string",
+          "pattern": "^(core|india|medical|trading|real_estate|image)\\.[a-z][a-z0-9_]*$"
+        },
+        "params": { "type": "object" }
+      }
+    }
+  }
+}

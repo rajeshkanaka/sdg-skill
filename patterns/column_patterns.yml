@@ -1,0 +1,294 @@
+# Column-name → generator suggestions.
+# Order matters: highest-confidence wins; ties broken by order in this file.
+# Schema:
+#   - name: short identifier (unique-ish, used in "reason")
+#     pattern: regex (case-insensitive, applied to the column name as-written)
+#     generator: closed catalog string (namespace.name)
+#     pii: true | false
+#     confidence: 0.0 - 1.0  (>=0.7 = high-confidence; <0.7 needs human review)
+#     types: optional — if set, only matches when physical_type matches one of these
+#            (substring, lowercased)
+#     reason: short human-readable explanation surfaced in the UI
+
+patterns:
+  # ---------- Identifiers ----------
+  - name: pk_uuid
+    pattern: '^iPK.*Id$|^id$|^uuid$'
+    generator: core.uuid_v4
+    pii: false
+    confidence: 0.95
+    types: [uuid, char(36), varchar(36)]
+    reason: Primary-key UUID column.
+
+  - name: pk_serial
+    pattern: '^id$|^pk_id$|.*_id$'
+    generator: core.serial
+    pii: false
+    confidence: 0.6
+    types: [int, integer, bigint, serial, bigserial]
+    reason: Likely auto-incrementing surrogate key.
+
+  - name: fk_uuid
+    pattern: '^iFK.*Id$'
+    generator: core.fk_reference
+    pii: false
+    confidence: 0.97
+    types: [uuid, char(36), varchar(36)]
+    reason: Foreign-key reference (do_not_invent — pick from referenced table).
+
+  # ---------- Audit columns ----------
+  - name: created_by
+    pattern: '^iCreatedBy$|^created_by$|^createdBy$'
+    generator: core.fk_reference
+    pii: false
+    confidence: 0.85
+    reason: Audit "who created this row" — points to a user.
+
+  - name: modified_by
+    pattern: '^iModifiedBy$|^modified_by$|^modifiedBy$|^updated_by$'
+    generator: core.fk_reference
+    pii: false
+    confidence: 0.85
+    reason: Audit "who last modified" — points to a user.
+
+  - name: created_date
+    pattern: '^dtCreatedDate$|^created_at$|^createdAt$|^date_created$'
+    generator: core.timestamp_recent
+    pii: false
+    confidence: 0.95
+    types: [timestamp, datetime, timestamptz]
+    reason: Row-creation timestamp.
+
+  - name: modified_date
+    pattern: '^dtModifiedDate$|^updated_at$|^updatedAt$|^modifiedAt$'
+    generator: core.timestamp_recent
+    pii: false
+    confidence: 0.95
+    types: [timestamp, datetime, timestamptz]
+    reason: Row-modification timestamp; should be ≥ created date.
+
+  - name: logical_delete
+    pattern: '^bLogicalDelete$|^is_deleted$|^deleted$|^soft_delete$'
+    generator: core.boolean_weighted
+    pii: false
+    confidence: 0.95
+    types: [bool, boolean]
+    reason: Soft-delete flag — overwhelmingly false.
+
+  # ---------- Booleans ----------
+  - name: bool_active
+    pattern: '^is_.*|^has_.*|^bIs.*|^bHas.*|.*_flag$'
+    generator: core.boolean
+    pii: false
+    confidence: 0.85
+    types: [bool, boolean]
+    reason: Generic boolean flag.
+
+  # ---------- People / PII ----------
+  - name: email
+    pattern: 'email|e_mail|^strEmail.*|^strUserEmail$'
+    generator: pii.email
+    pii: true
+    confidence: 0.97
+    reason: Email address — PII.
+
+  - name: phone
+    pattern: 'phone|mobile|cell|contact_number|^strPhone.*|^strMobile.*'
+    generator: pii.phone_locale
+    pii: true
+    confidence: 0.95
+    reason: Phone number — locale-aware. PII.
+
+  - name: full_name
+    pattern: '^full_name$|^display_name$|^strFullName$|^strDisplayName$|^strUserName$'
+    generator: pii.full_name
+    pii: true
+    confidence: 0.92
+    reason: Person's full name. PII.
+
+  - name: first_name
+    pattern: '^first_name$|^firstname$|^strFirstName$|^fname$|^given_name$'
+    generator: pii.first_name
+    pii: true
+    confidence: 0.95
+    reason: Given name. PII.
+
+  - name: last_name
+    pattern: '^last_name$|^lastname$|^strLastName$|^lname$|^surname$|^family_name$'
+    generator: pii.last_name
+    pii: true
+    confidence: 0.95
+    reason: Family name. PII.
+
+  # ---------- Addresses ----------
+  - name: address_line
+    pattern: '^address.*|^strAddress.*|^addr_line.*|^street$'
+    generator: pii.address_line
+    pii: true
+    confidence: 0.9
+    reason: Street address line. PII.
+
+  - name: city
+    pattern: '^city$|^strCity$|^town$'
+    generator: pii.city_locale
+    pii: false
+    confidence: 0.95
+    reason: City name (locale-aware).
+
+  - name: country
+    pattern: '^country$|^strCountry$|^country_code$'
+    generator: pii.country
+    pii: false
+    confidence: 0.95
+    reason: Country (ISO or name).
+
+  - name: pincode_in
+    pattern: 'pin_?code|^strPinCode$|^postal_code$|^zip$|^zipcode$'
+    generator: pii.postal_code_locale
+    pii: false
+    confidence: 0.92
+    reason: Postal/PIN/ZIP code (locale-aware).
+
+  # ---------- Money ----------
+  - name: money_amount
+    pattern: 'amount|price|cost|fee|salary|total|subtotal|discount|tax'
+    generator: core.money
+    pii: false
+    confidence: 0.85
+    types: [numeric, decimal, money, bigint, int]
+    reason: Monetary amount — uses defaults.units.money scale.
+
+  - name: percentage
+    pattern: 'percent|pct$|.*_pct$|.*_rate$'
+    generator: core.percentage
+    pii: false
+    confidence: 0.8
+    reason: Percentage (0-100) or rate.
+
+  # ---------- Status / Enum ----------
+  - name: status_enum
+    pattern: '^status$|^.*_status$|^strStatus$|^str.*Status$|^state$'
+    generator: core.enum_from_check
+    pii: false
+    confidence: 0.85
+    reason: Enum status — extract values from CHECK constraint or enum definition.
+
+  - name: type_enum
+    pattern: '^type$|^.*_type$|^kind$|^category$|^role$'
+    generator: core.enum_from_check
+    pii: false
+    confidence: 0.75
+    reason: Enum type — extract from CHECK or reference set.
+
+  # ---------- URLs / files ----------
+  - name: image_url
+    pattern: 'image_?url|avatar|photo|picture|^strImageUrl$|thumbnail'
+    generator: core.url_image
+    pii: false
+    confidence: 0.92
+    reason: Image URL.
+
+  - name: url
+    pattern: '^url$|.*_url$|^link$|^href$|^strUrl$'
+    generator: core.url
+    pii: false
+    confidence: 0.85
+    reason: Web URL.
+
+  - name: file_path
+    pattern: 'file_?path|^path$|filename|file_name'
+    generator: core.file_path
+    pii: false
+    confidence: 0.8
+    reason: File path or name.
+
+  # ---------- Description / free text ----------
+  - name: description
+    pattern: '^description$|^desc$|^strDescription$|^.*Description$|^notes?$|^comment$|^remarks?$'
+    generator: core.lorem_short
+    pii: false
+    confidence: 0.85
+    reason: Short free-text description / notes.
+
+  - name: title_name
+    pattern: '^name$|^title$|^.*_name$|^str.*Name$|^label$'
+    generator: pii.full_name
+    pii: false
+    confidence: 0.55
+    reason: Generic name/title — lower confidence; could be person, project, or thing.
+
+  # ---------- Geo / spatial ----------
+  - name: latitude
+    pattern: '^latitude$|^lat$|.*_lat$'
+    generator: geo.latitude
+    pii: false
+    confidence: 0.95
+    reason: Latitude coordinate.
+
+  - name: longitude
+    pattern: '^longitude$|^lng$|^lon$|.*_lng$|.*_lon$'
+    generator: geo.longitude
+    pii: false
+    confidence: 0.95
+    reason: Longitude coordinate.
+
+  # ---------- India-specific ----------
+  - name: pan
+    pattern: '^pan$|^pan_number$|^strPan$'
+    generator: pii.in_pan
+    pii: true
+    confidence: 0.97
+    reason: Indian PAN — 10-char ABCDE1234F. PII.
+
+  - name: aadhaar
+    pattern: '^aadhaar$|^aadhar$|^uidai$'
+    generator: pii.in_aadhaar
+    pii: true
+    confidence: 0.97
+    reason: Aadhaar number — PII (highly sensitive).
+
+  - name: gstin
+    pattern: '^gst(in)?$|^strGstin$'
+    generator: core.in_gstin
+    pii: false
+    confidence: 0.95
+    reason: GSTIN (15-char tax id).
+
+  # ---------- HIPAA hints ----------
+  - name: mrn
+    pattern: '^mrn$|^medical_record_number$|^patient_id$'
+    generator: pii.mrn
+    pii: true
+    confidence: 0.95
+    reason: Medical Record Number — PHI/HIPAA.
+
+  - name: npi
+    pattern: '^npi$|^national_provider_id$'
+    generator: pii.npi
+    pii: false
+    confidence: 0.95
+    reason: National Provider Identifier (10 digits).
+
+  # ---------- Auth / external IDs ----------
+  - name: firebase_uid
+    pattern: '^strFirebaseUid$|^firebase_uid$'
+    generator: core.firebase_uid
+    pii: false
+    confidence: 0.95
+    reason: Firebase Auth UID (28 chars).
+
+  - name: external_id
+    pattern: '^external_id$|^ext_id$|^source_id$'
+    generator: core.external_id
+    pii: false
+    confidence: 0.7
+    reason: Generic external system identifier.
+
+  # ---------- Generic dates ----------
+  - name: date_generic
+    pattern: '^dt.*$|.*_date$|.*_at$'
+    generator: core.timestamp_recent
+    pii: false
+    confidence: 0.7
+    types: [timestamp, datetime, timestamptz, date]
+    reason: Generic date/time column.
