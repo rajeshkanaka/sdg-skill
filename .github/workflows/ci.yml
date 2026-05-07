@@ -7,6 +7,36 @@ on:
     branches: [main]
 
 jobs:
+  authoring-tool:
+    name: authoring tool (backend + cli + ui)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+      - name: Set up Python
+        run: uv python install 3.11
+      - name: Install backend + cli + test deps
+        run: |
+          uv pip install --system -e ./backend ./cli
+          uv pip install --system pytest pytest-asyncio httpx playwright pytest-playwright
+      - name: Authoring unit tests
+        run: PYTHONPATH=backend:cli pytest tests/unit -q
+      - name: Authoring integration tests
+        run: PYTHONPATH=backend:cli pytest tests/integration -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - name: UI install + build
+        run: cd ui && pnpm install --frozen-lockfile && pnpm build
+      - name: Install Playwright browser
+        run: python -m playwright install --with-deps chromium
+      - name: Authoring e2e
+        run: PYTHONPATH=backend:cli pytest tests/e2e -q --browser chromium
+
   lint-type-test:
     runs-on: ubuntu-latest
     strategy:
