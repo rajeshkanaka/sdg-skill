@@ -260,18 +260,23 @@ The README and getting-started already disclose this honestly: `compose=Works`, 
 
 ### Evaluation framework
 
-- [ ] **T34a** Write `specs/schemas/eval-report.schema.json` covering all
-  metrics from PLAN.md §9.
-  - **Status:** Missing.
-  - Acceptance: Validates a hand-crafted positive sample.
+- [x] **T34a** Write `specs/schemas/eval-report.schema.json` covering all
+  metrics from PLAN section 9: gate_pass_rate, skill_coverage,
+  fk_orphan_count, unique_violations, check_violations,
+  content_safety_flags, latency_ms_p50, latency_ms_p95, usd_cost.
+  Draft 2020-12 with additionalProperties false. (done 2026-05-07,
+  AUTODRIVE-E8)
   - (deps: T18)
-- [ ] **T35** Implement `sdg_skill/eval/runner.py` — runs the demo across
-  the 3 eval schemas with the chosen provider; emits
-  `runs/<id>/eval.json`, appends to `docs/eval-report.md`, and appends one
-  line to `evals/history.jsonl` (regression-detection signal).
-  - **Status:** Missing — no `sdg_skill/eval/` package.
-  - Acceptance: Eval JSON validates against `specs/schemas/eval-report.schema.json`;
-    `evals/history.jsonl` grows by exactly one line per run.
+- [x] **T35** Implement `sdg_skill/eval/runner.py`. The `run_eval()`
+  entry walks the requested fleet (toy_2tables, library, delta_astra),
+  runs the demo pipeline against each via `_pipeline.run_pipeline`,
+  computes the nine metrics, schema-validates each row, appends one
+  line to `evals/history.jsonl` (open-append, never truncate), and
+  regenerates `docs/eval-report.md` from the cumulative history
+  (newest-first per group). The runner rejects any provider that is
+  not vertex in Phase 0 with a Phase-1 message. Tests inject the
+  tests-only ReplayClient via the `client_factory` argument. (done
+  2026-05-07, AUTODRIVE-E8)
   - (deps: T34, T34a)
 
 ### End-to-end demo

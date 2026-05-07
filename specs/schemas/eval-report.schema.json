@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sdg-skill.example/schemas/eval-report.schema.json",
+  "title": "sdg-skill eval-report.json",
+  "description": "Per-schema eval result for one provider run. Produced by sdg_skill.eval.runner. The history.jsonl file is one of these per line.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "schema",
+    "provider",
+    "model",
+    "model_version",
+    "started_at_utc",
+    "finished_at_utc",
+    "metrics",
+    "validation_summary"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "pattern": "^\\d{8}-\\d{6}Z-[0-9a-f]{8}$"
+    },
+    "schema": {
+      "type": "string",
+      "enum": ["toy_2tables", "library", "delta_astra"]
+    },
+    "provider": {
+      "type": "string",
+      "enum": ["vertex", "anthropic", "openai", "ollama"]
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "started_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "finished_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "metrics": {
+      "$ref": "#/$defs/metrics"
+    },
+    "validation_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pass", "fail", "skip", "total"],
+      "properties": {
+        "pass": {"type": "integer", "minimum": 0},
+        "fail": {"type": "integer", "minimum": 0},
+        "skip": {"type": "integer", "minimum": 0},
+        "total": {"type": "integer", "minimum": 0}
+      }
+    }
+  },
+  "$defs": {
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gate_pass_rate",
+        "skill_coverage",
+        "fk_orphan_count",
+        "unique_violations",
+        "check_violations",
+        "content_safety_flags",
+        "latency_ms_p50",
+        "latency_ms_p95",
+        "usd_cost"
+      ],
+      "properties": {
+        "gate_pass_rate": {"type": "number", "minimum": 0, "maximum": 1},
+        "skill_coverage": {"type": "number", "minimum": 0, "maximum": 1},
+        "fk_orphan_count": {"type": "integer", "minimum": 0},
+        "unique_violations": {"type": "integer", "minimum": 0},
+        "check_violations": {"type": "integer", "minimum": 0},
+        "content_safety_flags": {"type": "integer", "minimum": 0},
+        "latency_ms_p50": {"type": "number", "minimum": 0},
+        "latency_ms_p95": {"type": "number", "minimum": 0},
+        "usd_cost": {"type": "string", "description": "Decimal serialised as a string."}
+      }
+    }
+  }
+}
