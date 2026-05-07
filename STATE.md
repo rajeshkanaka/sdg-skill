@@ -12,7 +12,7 @@
 | Field | Value |
 |-------|-------|
 | **Phase** | F — AUTODRIVE-ESSENTIALS campaign in flight. The authoring half (compose + validate G09) ships at 213 tests, B+ reportcard. The runtime half (generate, validate G01–G10, demo) is being closed under `docs/plans/AUTODRIVE-ESSENTIALS.md`. |
-| **Active task** | AUTODRIVE-ESSENTIALS — block **E1** in flight (lift the three run-artifact JSON Schemas from `../sdg-poc/specs/schemas/`). Execution order: E1 → E7 → E2 → E3 → E4 → E5 → E6 → E8 → E9. |
+| **Active task** | AUTODRIVE-ESSENTIALS — block **E3** in flight next (validator gates G01–G08). Done so far: **E1** (run-artefact JSON Schemas), **E7** (Vertex Gemini client + cost metering, live probe green at `gemini-3-flash-preview` against `GOOGLE_CLOUD_LOCATION="global"`), **E2** (generator loop + tests-only `ReplayClient` + CLI `generate` verb; live smoke against `examples/schemas/toy_2tables.sql` on Vertex emitted 5 + 5 FK-consistent CSV rows in 25.7s for ~$0.003 spend). Execution order: E1 → E7 → E2 → E3 → E4 → E5 → E6 → E8 → E9. |
 | **Branch** | `main`. Per-block branches `feat/E<n>-<slug>` are created and squashed into main per `AUTODRIVE-ESSENTIALS.md` §5. |
 | **Last commit** | `ad8f411` — `docs: scrub role-addressing tokens from tracked files` (11 files, 70 inserts / 70 deletes). |
 | **Last action** | Voice rule applied repo-wide: every role-addressing token (`CTO`, `leadership`, `stakeholder`, `executive`, `exec`) was rewritten to remove the addressee. The substantive content (decisions, dates, file paths) is preserved. Reference `docs/cto-brief.md` is renamed to `docs/release-brief.md`. |

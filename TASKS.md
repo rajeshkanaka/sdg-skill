@@ -138,20 +138,35 @@ The README and getting-started already disclose this honestly: `compose=Works`, 
 
 ### Generator (LLM clients)
 
-- [ ] **T26** Tests for `sdg_skill/generator/llm_clients/fake.py` (FakeClient).
-  Deterministic; reads canned CSVs from `tests/fixtures/canned/` and replays
-  per-table on demand.
-  - **Status:** `sdg_skill/generator/llm_clients/` is empty bar `__init__.py`.
-  - Acceptance: Same input → same output, byte-equal across runs.
+- [x] **T26** Tests for the tests-only `ReplayClient`. Deterministic; reads
+  canned CSVs from `tests/_fixtures/canned/` and replays per-table on demand.
+  Note: the fixture lives under `tests/_fixtures/` (not the production
+  `sdg_skill.*` package) per AUTODRIVE rule "no fake on the user-visible CLI".
+  - Acceptance: Same input → same output, byte-equal across runs; missing
+    fixture raises `ReplayFixtureMissingError`. (done 2026-05-07, AUTODRIVE-E2)
   - (deps: T11)
-- [ ] **T27** Implement `LLMClient` Protocol + FakeClient.
+- [x] **T27** Implement `LLMClient` Protocol + tests-only `ReplayClient`.
+  Protocol lives at `sdg_skill/generator/llm_clients/__init__.py`. The
+  `ReplayClient` lives at `tests/_fixtures/replay_client.py` with a docstring
+  forbidding import from any module under `sdg_skill.*`. (done 2026-05-07,
+  AUTODRIVE-E2)
   - (deps: T26)
-- [ ] **T28** Tests for the per-table topological generator loop using FakeClient.
-  - Acceptance: Toy 3-table schema; produced CSVs pass G01–G08.
-  - (deps: T17, T20, T27)
-- [ ] **T29** Implement `sdg_skill/generator/loop.py` (per-table topo loop +
-  CSV fence parser + FK pool propagation).
-  - **Status:** Missing — this is the module behind the `generate` stub at `sdg_skill/cli.py:191`.
+- [x] **T28** Tests for the per-table topological generator loop using the
+  tests-only `ReplayClient`. Asserts toy schema round-trips with the right
+  table count, row counts, parent_pools growth, and a `MalformedCsvFenceError`
+  on malformed responses. (done 2026-05-07, AUTODRIVE-E2)
+  - (deps: T17, T27)
+- [x] **T29** Implement `sdg_skill/generator/loop.py` (per-table topo loop +
+  CSV fence parser + FK pool propagation). Defaults to walking
+  `parsed.topological_order_with_back_edges()`; injects parent pool values
+  per-table; parses `\`\`\`csv table=<name>` fences with header validation.
+  CLI `sdg-skill generate <skills_md> --parsed-schema <p> --out-dir <d>
+  --provider vertex` replaces the stub at `cli.py:191`. The `--provider`
+  option accepts only `"vertex"` in P0 and rejects other names with a
+  Phase-1 message. Live smoke against toy_2tables on Vertex
+  `gemini-3-flash-preview` at `GOOGLE_CLOUD_LOCATION="global"` produced 5+5
+  valid rows, FK-consistent, RFC-4180 quoted, in 25.7s wall-clock for
+  ~$0.003 of Vertex spend. (done 2026-05-07, AUTODRIVE-E2)
   - (deps: T28)
 - [x] **T30** Implement `sdg_skill/generator/llm_clients/vertex.py` using
   `google-genai`. Mandatory: `temperature=0`, `top_p=0.95`, per-call

@@ -57,7 +57,9 @@ def test_compose_writes_specs_md(runner, schema_toy, tmp_path, monkeypatch):
 def test_compose_with_row_override(runner, schema_toy, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     out = tmp_path / "specs.md"
-    result = runner.invoke(app, ["compose", str(schema_toy), "--out", str(out), "--rows", "7"])
+    result = runner.invoke(
+        app, ["compose", str(schema_toy), "--out", str(out), "--rows", "7"]
+    )
     assert result.exit_code == 0
     assert "rows: 7" in out.read_text()
 
@@ -106,9 +108,28 @@ def test_validate_existing_run(runner, schema_toy, tmp_path, monkeypatch):
     assert payload["checks"][0]["id"] == "G09"
 
 
-def test_generate_stub_exits_64(runner):
+def test_generate_no_args_exits_nonzero(runner):
+    """The generate verb requires positional and option arguments."""
     result = runner.invoke(app, ["generate"])
-    assert result.exit_code == 64
+    # Typer surfaces missing-argument errors with exit code 2 by default.
+    assert result.exit_code != 0
+
+
+def test_generate_help_advertises_vertex_only(runner):
+    """The help text must steer operators toward vertex and away from stubs."""
+    import re
+
+    result = runner.invoke(app, ["generate", "--help"], terminal_width=300)
+    assert result.exit_code == 0
+    # Strip Rich's ANSI escape sequences before substring-searching, so
+    # option names like ``--out-dir`` are not broken by embedded color
+    # codes between characters.
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", result.output).lower()
+    assert "vertex" in plain
+    assert "--out-dir" in plain
+    assert "--parsed-schema" in plain
+    for forbidden in ("fake", "dry-run", "mock", "replay"):
+        assert forbidden not in plain, f"help text leaks {forbidden!r}: {plain}"
 
 
 def test_demo_stub_exits_64(runner):

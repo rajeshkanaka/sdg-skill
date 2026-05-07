@@ -85,7 +85,7 @@ _BOOTSTRAP_SNIPPET = (
     'export GOOGLE_CLOUD_PROJECT="adktalentpulse360"'
 )
 
-_RETRYABLE_STATUS = frozenset({429, 503})
+_RETRYABLE_STATUS = frozenset({429, 503, 504})
 
 
 class MissingVertexEnvError(RuntimeError):
@@ -171,9 +171,10 @@ class VertexClient:
         model: str = "gemini-3-flash-preview",
         temperature: float = 0.0,
         top_p: float = 0.95,
-        max_output_tokens: int = 4096,
-        timeout_seconds: int = 30,
+        max_output_tokens: int = 16384,
+        timeout_seconds: int = 180,
         max_retries: int = 3,
+        thinking_budget: int = 0,
     ) -> None:
         _ensure_env()
         _ensure_credentials_readable()
@@ -190,6 +191,7 @@ class VertexClient:
         self.max_output_tokens = max_output_tokens
         self.timeout_seconds = timeout_seconds
         self.max_retries = max_retries
+        self.thinking_budget = thinking_budget
 
         # ``google-genai`` reads the four GOOGLE_* env vars on its own.
         # The constructor call here just caches a single client object.
@@ -221,6 +223,9 @@ class VertexClient:
             temperature=self.temperature,
             top_p=self.top_p,
             max_output_tokens=self.max_output_tokens,
+            thinking_config=genai_types.ThinkingConfig(
+                thinking_budget=self.thinking_budget,
+            ),
             http_options=genai_types.HttpOptions(timeout=self.timeout_seconds * 1000),
         )
 
@@ -264,12 +269,17 @@ class VertexClient:
                     contents=prompt,
                     config=config,
                 )
-            except genai_errors.ClientError as exc:
-                if exc.code in _RETRYABLE_STATUS and attempt < self.max_retries:
+            except (genai_errors.ClientError, genai_errors.ServerError) as exc:
+                # ServerError covers 5xx (502/503/504); ClientError covers 4xx
+                # and includes 429 (rate-limit). The retryable set is the
+                # subset both classes can produce that the SDK signals as
+                # transient.
+                code = getattr(exc, "code", None) or 0
+                if code in _RETRYABLE_STATUS and attempt < self.max_retries:
                     delay = 0.5 * (2**attempt) + random.uniform(0, 0.5)
                     log.warning(
                         "vertex retryable error code=%s attempt=%s/%s sleep=%.2fs",
-                        exc.code,
+                        code,
                         attempt + 1,
                         self.max_retries,
                         delay,
@@ -279,8 +289,8 @@ class VertexClient:
                     continue
                 raise RuntimeError(
                     redact_str(
-                        f"Vertex call failed (code={exc.code}, attempts={attempt + 1}): "
-                        f"{exc.message or exc.status or 'unknown'}"
+                        f"Vertex call failed (code={code}, attempts={attempt + 1}): "
+                        f"{getattr(exc, 'message', None) or getattr(exc, 'status', None) or 'unknown'}"
                     )
                 ) from exc
             except Exception as exc:  # noqa: BLE001 — re-raise after redaction.
