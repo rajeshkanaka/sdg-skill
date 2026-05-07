@@ -32,17 +32,26 @@ The repo root contains `schema.sql` (the project's actual DDL). The canonical fi
 
 You are done — and only done — when §9 holds.
 
+### 2a-pre. Vertex SDK scope (avoid the wrong API surface)
+
+You are using Vertex AI **as an LLM inference provider**, not as a managed-ML-training platform. Concretely:
+
+- **Use** the `google-genai` SDK (`from google import genai`) with `GOOGLE_GENAI_USE_VERTEXAI=1`. This is the *only* surface this project consumes from Vertex.
+- **Do not use** `google.cloud.aiplatform_v1.services.dataset_service` — that service manages **training datasets** for AutoML / custom-training pipelines (Image, Tabular, Text, Video labels, GCS/BigQuery imports). It is unrelated to runtime LLM inference and has nothing to offer this project. The word "dataset" there means "labelled training data for fitting a model", not "synthetic seed rows for a relational schema".
+- **Do not use** `aiplatform.Endpoint`, `aiplatform.PipelineJob`, `aiplatform.Model`, or any other `google-cloud-aiplatform` surface in P0. If you find yourself importing from `google.cloud.aiplatform`, stop and reconsider — the `google-genai` SDK already has everything we need for inference, including `usage_metadata`.
+
 ### 2a. Vertex AI configuration (export before any block runs)
 
 Every shell that invokes Vertex must have these set:
 
 ```bash
+export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
 export GOOGLE_GENAI_USE_VERTEXAI=1
-export GOOGLE_CLOUD_LOCATION="global"
+export GOOGLE_CLOUD_LOCATION="us-central1"
 export GOOGLE_CLOUD_PROJECT="adktalentpulse360"
 ```
 
-Application Default Credentials must already be live (`gcloud auth application-default login` once per workstation). The bootstrap (§13) verifies this. If `gcloud` reports the ADC missing or expired, that is a hard blocker (§10) — surface to the user and pause.
+A valid service-account JSON must sit at `$(pwd)/key.json` (gitignored). The bootstrap (§13) verifies the file exists, is readable, and has `"type": "service_account"`. Any failure is a hard blocker (§10) — surface to the user and pause; do not attempt to fall back to user ADC, gcloud login, or any other auth path.
 
 ---
 
@@ -127,10 +136,13 @@ the real Vertex Gemini API.
 Setup (assume both servers running and Vertex env exported):
 - Backend: http://127.0.0.1:8000 (FastAPI)
 - UI:      http://127.0.0.1:5173 (Vite)
-- Env:     GOOGLE_GENAI_USE_VERTEXAI=1
-           GOOGLE_CLOUD_LOCATION="global"
+- Env:     GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
+           GOOGLE_GENAI_USE_VERTEXAI=1
+           GOOGLE_CLOUD_LOCATION="us-central1"
            GOOGLE_CLOUD_PROJECT="adktalentpulse360"
-- ADC:     gcloud auth application-default print-access-token must succeed
+- Auth:    service-account JSON at $(pwd)/key.json — file must exist, must
+           be readable, and must NOT be committed (already covered by
+           .gitignore: key.json, *-key.json, *.serviceaccount.json)
 
 Steps (in order; abort on the first red step and report the failure):
 1. mcp__playwright__browser_navigate to http://127.0.0.1:5173
@@ -261,11 +273,14 @@ Files in scope:
   tests/test_vertex_client.py                    (live, gated on env vars)
 
 Vertex environment (always set in any shell that imports this module):
+  GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
   GOOGLE_GENAI_USE_VERTEXAI=1
-  GOOGLE_CLOUD_LOCATION="global"
+  GOOGLE_CLOUD_LOCATION="us-central1"
   GOOGLE_CLOUD_PROJECT="adktalentpulse360"
-Auth: Application Default Credentials (gcloud auth application-default login).
-No service-account JSON in the repo, no env-var-based key.
+Auth: service-account JSON at $(pwd)/key.json. The orchestrator must verify
+key.json exists, is readable, and is covered by .gitignore (entries:
+key.json, *-key.json, *.serviceaccount.json) before any block past E1 runs.
+The repo never commits the file.
 
 LLMClient Protocol:
   class LLMClient(Protocol):
@@ -287,7 +302,7 @@ VertexClient:
   for "google-genai" before writing code (training data may be stale).
 - model = "gemini-3-flash-preview" by default; override via constructor.
   Verify the exact model identifier and availability in the
-  GOOGLE_CLOUD_LOCATION="global" endpoint via mcp__context7__query-docs for
+  GOOGLE_CLOUD_LOCATION="us-central1" endpoint via mcp__context7__query-docs for
   "google-genai" before locking it in. If the preview model is gated for
   this project, surface as a hard blocker (§10) rather than silently
   falling back to a non-preview model.
@@ -295,8 +310,10 @@ VertexClient:
 - Per-call timeout 30s; 3 retries with exponential backoff + jitter; retries
   treat 429/503 as transient and 4xx-other as fatal.
 - Records model_version, usage_metadata, latency_ms on every call.
-- Reads GOOGLE_GENAI_USE_VERTEXAI / GOOGLE_CLOUD_LOCATION / GOOGLE_CLOUD_PROJECT
-  at construction; raises a typed error with a helpful message if any is unset.
+- Reads GOOGLE_APPLICATION_CREDENTIALS / GOOGLE_GENAI_USE_VERTEXAI /
+  GOOGLE_CLOUD_LOCATION / GOOGLE_CLOUD_PROJECT at construction; raises a
+  typed error with a helpful message if any is unset, or if the file at
+  GOOGLE_APPLICATION_CREDENTIALS does not exist or is not readable.
 
 pricing.py:
 - Per-1k-token USD constants for gemini-3-flash-preview input / output (most current
@@ -320,8 +337,15 @@ pricing-constant source citations.
 ```
 Use mcp__context7__query-docs for "google-genai" before writing any client code.
 
-Step 0: Run `gcloud auth application-default print-access-token` — must succeed.
-        If not, fail with the bootstrap fix instruction (gcloud auth ADC login).
+Step 0: Verify the service-account key file:
+          test -r "$GOOGLE_APPLICATION_CREDENTIALS" || \
+            { echo "key.json missing or unreadable at $GOOGLE_APPLICATION_CREDENTIALS"; exit 1; }
+        Then verify the JSON parses and is a service_account:
+          python -c "import json,os,sys; \
+            d = json.load(open(os.environ['GOOGLE_APPLICATION_CREDENTIALS'])); \
+            sys.exit(0 if d.get('type')=='service_account' else 1)"
+        If either check fails, surface as a hard blocker (§10) — do not proceed
+        without a valid service-account key.
 Step 1: tests/test_pricing.py: assert usd_cost for a known token count matches
         a hand-calculated value to 4 decimals. Pure unit, always runs.
 Step 2: tests/test_vertex_client.py: probe test gated on
@@ -335,8 +359,9 @@ Step 5: sdg_skill/generator/llm_clients/vertex.py implementing the Protocol.
         Reads the three GOOGLE_* env vars; raises with a clear remediation
         message if any is unset.
 Step 6: Live probe with the env exported:
+          export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
           export GOOGLE_GENAI_USE_VERTEXAI=1
-          export GOOGLE_CLOUD_LOCATION="global"
+          export GOOGLE_CLOUD_LOCATION="us-central1"
           export GOOGLE_CLOUD_PROJECT="adktalentpulse360"
           SDG_SKILL_RUN_NETWORK_TESTS=1 uv run pytest tests/test_vertex_client.py -q
         Must pass. Capture latency + token usage.
@@ -355,8 +380,9 @@ Hard rules:
 
 ```
 9. Live Vertex probe (no CLI wiring yet — that lands in E2). Direct module call:
+     export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
      export GOOGLE_GENAI_USE_VERTEXAI=1
-     export GOOGLE_CLOUD_LOCATION="global"
+     export GOOGLE_CLOUD_LOCATION="us-central1"
      export GOOGLE_CLOUD_PROJECT="adktalentpulse360"
      uv run python -c "from sdg_skill.generator.llm_clients.vertex import VertexClient; \
        c = VertexClient(); r = c.complete('Reply with the single word: ready', \
@@ -476,8 +502,9 @@ Acceptance:
 
 ```
 9. After step 8 composed skills.md, run the live generator end-to-end:
+     export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
      export GOOGLE_GENAI_USE_VERTEXAI=1
-     export GOOGLE_CLOUD_LOCATION="global"
+     export GOOGLE_CLOUD_LOCATION="us-central1"
      export GOOGLE_CLOUD_PROJECT="adktalentpulse360"
      time uv run sdg-skill generate runs/<run-id>/skills.md \
        --provider vertex --out-dir runs/<run-id>/data
@@ -743,8 +770,9 @@ Acceptance:
 
 ```
 9. Final UI flow + fresh terminal-driven live demo:
+     export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
      export GOOGLE_GENAI_USE_VERTEXAI=1
-     export GOOGLE_CLOUD_LOCATION="global"
+     export GOOGLE_CLOUD_LOCATION="us-central1"
      export GOOGLE_CLOUD_PROJECT="adktalentpulse360"
      time uv run sdg-skill demo --schema examples/schemas/delta_astra.sql \
        --provider vertex
@@ -809,8 +837,9 @@ Acceptance:
 
 ```
 9. Run the live eval across the three schemas with Vertex:
+     export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
      export GOOGLE_GENAI_USE_VERTEXAI=1
-     export GOOGLE_CLOUD_LOCATION="global"
+     export GOOGLE_CLOUD_LOCATION="us-central1"
      export GOOGLE_CLOUD_PROJECT="adktalentpulse360"
      time uv run python -m sdg_skill.eval.runner --provider vertex --schemas all
    Confirm: evals/history.jsonl gained three lines (one per schema);
@@ -845,8 +874,9 @@ committed validation_report directly without re-calling Vertex).
 Execute the two deliverables.
 
 Step 1: Export Vertex env and run the live demo:
+          export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
           export GOOGLE_GENAI_USE_VERTEXAI=1
-          export GOOGLE_CLOUD_LOCATION="global"
+          export GOOGLE_CLOUD_LOCATION="us-central1"
           export GOOGLE_CLOUD_PROJECT="adktalentpulse360"
           time uv run sdg-skill demo \
             --schema examples/schemas/delta_astra.sql --provider vertex
@@ -938,8 +968,8 @@ If any of 1–9 is false, you are not done. Resume the unit loop on the failing 
 
 Pause and surface a clear question to the user when, and only when:
 
-- **Vertex auth or env is missing** (E7+): any of `GOOGLE_GENAI_USE_VERTEXAI=1`, `GOOGLE_CLOUD_LOCATION="global"`, `GOOGLE_CLOUD_PROJECT="adktalentpulse360"` unset, or `gcloud auth application-default print-access-token` failing after one fresh `gcloud auth application-default login` attempt. Surface: the exact failed precondition.
-- **Preview model gated** (E7): `gemini-3-flash-preview` returns a permission/availability error in the `global` endpoint for `adktalentpulse360`. Do not silently fall back to a non-preview model. Surface: the exact API error and request the user pick an alternative or grant access.
+- **Vertex auth or env is missing** (E7+): any of `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_GENAI_USE_VERTEXAI=1`, `GOOGLE_CLOUD_LOCATION="us-central1"`, `GOOGLE_CLOUD_PROJECT="adktalentpulse360"` unset; `key.json` missing or unreadable at the path; or the JSON's `"type"` is not `"service_account"`. Surface: the exact failed precondition.
+- **Preview model gated** (E7): `gemini-3-flash-preview` returns a permission/availability error in `us-central1` for `adktalentpulse360`. Do not silently fall back to a non-preview model. Surface: the exact API error and request the user pick an alternative or grant access.
 - **A test fails 3 retries** with consistent symptom across two debugging strategies (delegated to `bug-analyzer`). Surface: the failure summary + your two attempted fixes.
 - **A `pr-review-guardian-elite` BLOCKER** that requires product judgement (e.g., schema-breaking change, dependency licence). Surface: the finding + your proposed resolution.
 - **Repository conflict**: another agent rebased or force-pushed `main` while you were working. Surface: the divergence + your branch state.
@@ -984,16 +1014,20 @@ make ui-install || true
 
 # Vertex AI environment — required for E7 onward; export in the same shell that
 # runs the orchestrator and every spawned subagent.
+export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
 export GOOGLE_GENAI_USE_VERTEXAI=1
-export GOOGLE_CLOUD_LOCATION="global"
+export GOOGLE_CLOUD_LOCATION="us-central1"
 export GOOGLE_CLOUD_PROJECT="adktalentpulse360"
 
-# Verify Application Default Credentials are live. If this fails, run
-#   gcloud auth application-default login
-# and re-run the check before starting any block past E1.
-gcloud auth application-default print-access-token >/dev/null && echo "ADC OK" || {
-  echo "ADC missing — run: gcloud auth application-default login"; exit 1;
+# Verify the service-account key file. If this fails, the user must place a
+# valid service-account JSON at $(pwd)/key.json before any block past E1 runs.
+test -r "$GOOGLE_APPLICATION_CREDENTIALS" || {
+  echo "key.json missing or unreadable at $GOOGLE_APPLICATION_CREDENTIALS"; exit 1;
 }
+python -c "import json,os,sys; d=json.load(open(os.environ['GOOGLE_APPLICATION_CREDENTIALS'])); sys.exit(0 if d.get('type')=='service_account' else 1)" || {
+  echo "key.json is not a valid service-account JSON"; exit 1;
+}
+echo "Vertex auth OK ($GOOGLE_CLOUD_PROJECT @ $GOOGLE_CLOUD_LOCATION)"
 ```
 
 Then start the unit loop on E1.
