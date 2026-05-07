@@ -11,16 +11,32 @@
 
 | Field | Value |
 |-------|-------|
-| **Phase** | E — C+ → B+ campaign **shipped**, parser + cache hardened to address mega-review findings. Authoring tool (UI + CLI + backend) green at 213 tests. Reportcard regraded **B+** with the next set of A− work scoped (see `docs/plans/MEGA-REVIEW-2026-05-07.md`). |
-| **Active task** | None — mega-review remediation closed: cache flavor-key skew fixed (zero hit-rate regression repaired), 2 MB DDL cap added, ReDoS-prone regexes replaced with linear-time variants, schema_ref/schema_reference conflict surfaced as typed issue, FK-aware composer null_rate handling, /validate parse-warning surfaced, `make test` PYTHONPATH fixed, FK count assertions ranged. |
-| **Branch** | `main`. |
-| **Last commit** | (set on next push — see `git log -1` after the remediation commit lands.) |
-| **Last action** | Implemented all 11 P0/P1/P2/P3 items from `docs/plans/MEGA-REVIEW-2026-05-07.md` with TDD: 15 new tests covering each fix, 0 regressions in the existing 198. |
-| **Next action** | Decide which of the three "Path B+ → A−" increments to ship next: reproducibility (seed + idempotency), PII taxonomy (HIPAA-18 / GDPR Art 9 / Presidio entities), or validator severity tiers. |
-| **Blockers** | None. |
+| **Phase** | F — AUTODRIVE-ESSENTIALS campaign in flight. The authoring half (compose + validate G09) ships at 213 tests, B+ reportcard. The runtime half (generate, validate G01–G10, demo) is being closed under `docs/plans/AUTODRIVE-ESSENTIALS.md`. |
+| **Active task** | AUTODRIVE-ESSENTIALS — block **E1** in flight (lift the three run-artifact JSON Schemas from `../sdg-poc/specs/schemas/`). Execution order: E1 → E7 → E2 → E3 → E4 → E5 → E6 → E8 → E9. |
+| **Branch** | `main`. Per-block branches `feat/E<n>-<slug>` are created and squashed into main per `AUTODRIVE-ESSENTIALS.md` §5. |
+| **Last commit** | `ad8f411` — `docs: scrub role-addressing tokens from tracked files` (11 files, 70 inserts / 70 deletes). |
+| **Last action** | Voice rule applied repo-wide: every role-addressing token (`CTO`, `leadership`, `stakeholder`, `executive`, `exec`) was rewritten to remove the addressee. The substantive content (decisions, dates, file paths) is preserved. Reference `docs/cto-brief.md` is renamed to `docs/release-brief.md`. |
+| **Next action** | Drive E1: lift `validation-report.schema.json`, `manifest.schema.json`, `provenance.schema.json` into `specs/schemas/`. Adapt to PLAN §10 (provenance fields) and §6b (gate IDs G01–G10, gate categories). TDD ordered: tests first, then schemas. |
+| **Blockers** | None. Vertex auth is staged: `key.json` in repo root (gitignored), service-account JSON validated, project `adktalentpulse360`, location `us-central1`. The four `GOOGLE_*` env vars must be exported in any shell that touches blocks E7 or later. |
 | **Decision log** | ADR-001 legacy prompt structure · ADR-002 Vertex Gemini Flash 2.5 + temp=0 · ADR-003 reflector deferred · ADR-004 vocabulary correction (`specs.md` authored, `skills.md` generated) · ADR-009 `schema_reference` object + legacy alias · ADR-010 `null_policy` with Rubin 1976 mechanism · ADR-011 composer auto-lifts FK `do_not_invent` · ADR-012 parser strips and regex-extracts ALTER TABLE FKs · ADR-013 SHA-keyed parse cache (cache key normalised by `parsed.ddl_flavor` post-fix). |
 
+## AUTODRIVE-ESSENTIALS — campaign brief
+
+The campaign closes the runtime gap so that the README's seven-step flow works end-to-end against `--provider vertex` (live Gemini, real network, real spend). The plan lives at `docs/plans/AUTODRIVE-ESSENTIALS.md`. Execution order: **E1 → E7 → E2 → E3 → E4 → E5 → E6 → E8 → E9**. E7 moves second so every later browser smoke runs against the real LLM.
+
+Hard rules (excerpt — full set in `AUTODRIVE-ESSENTIALS.md` §4):
+
+- No fake/replay/mock/dry-run on the user-visible CLI. The CLI accepts only real-LLM provider names. A tests-only `ReplayClient` lives under `tests/_fixtures/` and is never importable from `sdg_skill.*`.
+- Every `generate` and `demo` run writes manifest + provenance + validation_report. No partial-write modes.
+- Every log line and every provenance field passes through `sdg_skill.io.redact.redact()`.
+- Real Vertex calls only past E7. Budget: `usd_cost < $1.00` and wall-clock `< 6 min` per Delta Astra demo.
+
+Stop / done criteria (excerpt — full set in §9): squashed E1–E9 commits on main; pytest green at ≥ 209 collected; live `sdg-skill demo --schema examples/schemas/delta_astra.sql --provider vertex` exits 0 with all ten gates PASS or scope-SKIP; offline replay of committed `docs/demos/<date>-delta-astra/` artefacts validates with zero network egress; README status block lists all four CLI verbs as `Works`.
+
 ## Recent session log (committed work)
+
+### Role-addressing scrub — landed in `ad8f411`
+Eleven docs were scrubbed of every role-addressing token. The change is content-only: dates, decisions, file paths and architectural facts are preserved. Reference `docs/cto-brief.md` becomes `docs/release-brief.md` (E9 artefact path). CONTRACT-v1.md TOC anchors were re-synced after the section heading rewrites.
 
 ### Demo-fix round — landed in `04ab44b`
 Three demo-blockers found in a real LLM test against Delta Astra, all fixed:
