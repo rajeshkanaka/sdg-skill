@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+  body {
+    background: linear-gradient(180deg, #f7f7f6 0%, #ece9e2 100%);
+    min-height: 100vh;
+  }
+  *:focus-visible {
+    outline: 3px solid theme("colors.accent.500");
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: theme("colors.accent.400");
+    color: white;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md px-4 py-2 font-medium
+           text-sm transition shadow-sm border border-transparent disabled:opacity-50
+           disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply btn bg-accent-500 text-white hover:bg-accent-600 active:translate-y-px;
+  }
+  .btn-secondary {
+    @apply btn bg-white text-ink-900 border-ink-100 hover:border-ink-400;
+  }
+  .btn-ghost {
+    @apply btn text-ink-800 hover:bg-ink-100/60;
+  }
+  .input {
+    @apply w-full rounded-md border border-ink-100 bg-white px-3 py-2 text-sm
+           focus:border-accent-500 focus:ring-2 focus:ring-accent-500/20 outline-none
+           transition;
+  }
+  .label {
+    @apply block text-xs font-semibold uppercase tracking-wide text-ink-400 mb-1;
+  }
+  .card {
+    @apply rounded-lg border border-ink-100 bg-white shadow-sm;
+  }
+  .pill {
+    @apply inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium;
+  }
+  .pill-ok { @apply pill bg-ok-400/10 text-ok-500 border border-ok-400/30; }
+  .pill-warn { @apply pill bg-warn-400/10 text-amber-700 border border-warn-400/40; }
+  .pill-bad { @apply pill bg-bad-400/10 text-bad-400 border border-bad-400/30; }
+  .pill-pii { @apply pill bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-300; }
+}
