@@ -1,0 +1,21 @@
+{
+  "name": "delta-astra-seed",
+  "description": "Synthetic data contract for the Delta Astra construction-management platform.",
+  "owner": "rajesh@example.com",
+  "compliance": "pii",
+  "locale": "en-IN",
+  "requires": {
+    "india": "^1.0.0"
+  },
+  "banned": [
+    "do_not_invent_real_PAN_or_Aadhaar_numbers",
+    "do_not_invent_real_phone_numbers_outside_locale"
+  ],
+  "tables": [
+    {"name": "tblRoleMaster", "rows": 4, "enabled": true},
+    {"name": "tblFileFormatMaster", "rows": 4, "enabled": true},
+    {"name": "tblCustOrganizations", "rows": 8, "enabled": true},
+    {"name": "tblUserMaster", "rows": 50, "enabled": true},
+    {"name": "tblProjects", "rows": 30, "enabled": true}
+  ]
+}
