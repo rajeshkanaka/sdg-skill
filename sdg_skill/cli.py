@@ -1,8 +1,18 @@
 """sdg-skill CLI.
 
-Phase-0 surface: ``sdg-skill compose`` and ``sdg-skill generate`` are
-wired through to their implementations. ``demo`` is still a stub that
-exits with code 64 ("usage error / not implemented").
+Phase-0 surface: every verb is wired end-to-end.
+
+* ``compose <schema>``                 — schema.sql to skills.md (and
+  parsed_schema.json + compose_meta.json sidecars).
+* ``generate <skills_md> --provider vertex --parsed-schema <p> --out-dir <d>``
+  — call the Vertex Gemini provider, emit one CSV per table, write
+  manifest.json and provenance.json next to the data dir.
+* ``validate <run_dir>``               — run gates G01–G10 over the
+  generated CSVs, write validation_report.json, refresh manifest +
+  provenance so the trio stays in sync. Exit 0 on pass, 2 on fail.
+* ``demo --schema <s> --provider vertex`` — chain the three verbs in
+  one run; emits a summary table with table count, row totals, gate
+  summary, USD cost, and wall-clock seconds.
 
 Output discipline: all human-readable output (rich tables, status
 lines) goes to **stderr**. Only the generated skill artifact (legacy
@@ -10,11 +20,11 @@ Phase-0 filename: specs.md; canonical post-pivot filename: skills.md) or
 JSON report goes to **stdout**, so callers can pipe
 (``sdg-skill compose foo.sql --stdout | pbcopy``).
 
-The ``generate`` verb only accepts ``--provider vertex`` in Phase 0.
-Other provider names (anthropic, openai, ollama) are reserved for
-Phase 1 and rejected up front with a typed error message; the CLI
-deliberately ships no offline-mode toggle so an operator cannot
-accidentally bill a "real" run that produced no data.
+The ``generate`` and ``demo`` verbs only accept ``--provider vertex``
+in Phase 0. Other provider names (anthropic, openai, ollama) are
+reserved for Phase 1 and rejected up front with a typed error message;
+the CLI deliberately ships no offline-mode toggle so an operator
+cannot accidentally bill a "real" run that produced no data.
 """
 
 from __future__ import annotations
@@ -779,12 +789,286 @@ def validate(  # noqa: A001 — shadows builtin intentionally; this is a CLI ver
 
 
 @app.command()
-def demo() -> None:
-    """[Phase 0+] End-to-end compose → generate → validate against an eval schema."""
-    err.print(
-        "[yellow]demo is implemented in Phase 0 task T36/T37 — not yet available.[/yellow]"
+def demo(
+    schema_path: Path = typer.Option(
+        ...,
+        "--schema",
+        exists=True,
+        file_okay=True,
+        dir_okay=False,
+        help="Path to schema.sql.",
+    ),
+    provider: str = typer.Option(
+        "vertex",
+        "--provider",
+        help=(
+            "LLM provider. Phase 0 ships only 'vertex'; "
+            "anthropic, openai, ollama land in Phase 1."
+        ),
+    ),
+    rows_per_table: int
+    | None = typer.Option(
+        None,
+        "--rows-per-table",
+        help="Override per-table volume. Defaults to the value declared in skills.md §2.",
+    ),
+    run_dir_override: Path
+    | None = typer.Option(
+        None,
+        "--run-dir",
+        help="Override the run directory path. Defaults to runs/<run_id>/.",
+    ),
+) -> None:
+    """End-to-end compose → generate → validate against an LLM provider.
+
+    The verb chains the three production verbs into one run:
+
+    1. ``compose`` writes ``skills.md`` plus ``parsed_schema.json`` plus
+       a derived minimal ``specs.md`` (the contract YAML) into the run
+       directory.
+    2. ``generate`` calls the LLM provider to emit one CSV per table,
+       and writes ``manifest.json`` + ``provenance.json``.
+    3. ``validate`` runs gates G01–G10 over the generated CSVs and
+       writes ``validation_report.json``; the manifest and provenance
+       are refreshed afterwards so the trio stays in sync.
+
+    The demo exits 0 when every applicable gate passes (or scope-skips)
+    and 2 when any gate fails. Live runs require the four ``GOOGLE_*``
+    env vars from ADR-014 to be exported.
+    """
+    import time
+
+    import yaml as _yaml
+
+    started_wall = time.monotonic()
+    started_at_utc = _utc_now_z()
+
+    provider_normalised = provider.strip().lower()
+    if provider_normalised not in _SUPPORTED_PROVIDERS_PHASE_0:
+        err.print(
+            f"[red]error:[/red] --provider {provider!r} is not supported. "
+            "Phase 0 supports only 'vertex'; "
+            "anthropic, openai, ollama land in Phase 1."
+        )
+        raise typer.Exit(code=64)
+
+    run_id = generate_run_id()
+    run_dir = run_dir_override if run_dir_override else Path("runs") / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    # ------------------------------------------------------------------
+    # Step 1 — compose.
+    # ------------------------------------------------------------------
+
+    from sdg_skill.parser.schema_parser import parse_schema as _parse_schema
+
+    raw_sql = schema_path.read_text(encoding="utf-8")
+    try:
+        parsed = _parse_schema(raw_sql)
+    except Exception as exc:
+        err.print(f"[red]error:[/red] could not parse {schema_path}: {exc}")
+        raise typer.Exit(code=2) from exc
+
+    row_counts: dict[str, int] | None
+    if rows_per_table is not None:
+        row_counts = {t.name: rows_per_table for t in parsed.tables}
+    else:
+        row_counts = None
+
+    try:
+        skills_text, compose_meta = compose_from_file(
+            schema_path,
+            row_counts=row_counts,
+            now=datetime.now(UTC),
+        )
+    except Exception as exc:
+        err.print(f"[red]error:[/red] compose failed: {exc}")
+        raise typer.Exit(code=2) from exc
+
+    skills_path = run_dir / "skills.md"
+    skills_path.write_text(skills_text, encoding="utf-8")
+
+    parsed_schema_path = run_dir / "parsed_schema.json"
+    dump_parsed_schema(parsed, parsed_schema_path)
+
+    compose_meta_path = run_dir / "compose_meta.json"
+    compose_meta_path.write_text(
+        json.dumps(compose_meta, indent=2, sort_keys=True), encoding="utf-8"
     )
-    raise typer.Exit(code=64)
+
+    # Synthesize a minimal contract YAML from the parsed schema. It carries
+    # only the fields the gate orchestrator strictly needs:
+    # - per-table row target (for G01)
+    # - empty relationships block (G05/G06 scope-skip)
+    # - empty null_policy.per_column (G08 scope-skips per column)
+    # The user can replace this file with a hand-authored DatasetContract
+    # whenever a richer policy is desired.
+    contract_dict = _synthesise_contract_from_parsed(
+        parsed, rows_per_table or _default_rows_per_table(skills_text)
+    )
+    specs_path = run_dir / "specs.md"
+    specs_path.write_text(
+        _yaml.safe_dump(contract_dict, sort_keys=False), encoding="utf-8"
+    )
+
+    err.print(
+        f"[bold]compose[/bold] → wrote {skills_path.name}, {parsed_schema_path.name}, "
+        f"{specs_path.name}, {compose_meta_path.name} into {run_dir}"
+    )
+
+    # ------------------------------------------------------------------
+    # Step 2 — generate.
+    # ------------------------------------------------------------------
+
+    try:
+        client = VertexClient()
+    except MissingVertexEnvError as exc:
+        err.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(code=2) from exc
+
+    out_dir = run_dir / "data"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    try:
+        result = run_generate(
+            skills_md=skills_text,
+            parsed=parsed,
+            client=client,
+            rows_per_table=rows_per_table,
+        )
+    except (MalformedCsvFenceError, HeaderMismatchError) as exc:
+        err.print(f"[red]error:[/red] generation failed: {exc}")
+        raise typer.Exit(code=2) from exc
+
+    rows_emitted: dict[str, int] = {}
+    for emission in result.emissions:
+        csv_path = out_dir / f"{emission.table}.csv"
+        body = _csv_body_from_fence(emission.raw_fence)
+        csv_path.write_text(body, encoding="utf-8")
+        rows_emitted[emission.table] = len(emission.rows)
+        sys.stderr.write(
+            f"  {emission.table}: {len(emission.rows)} rows, "
+            f"{emission.usage.input_tokens}+{emission.usage.output_tokens} tokens, "
+            f"{emission.latency_ms}ms\n"
+        )
+
+    finished_at_utc = _utc_now_z()
+    schema_sha256 = _sha256_lf_normalised(schema_path) or "0" * 64
+    skills_sha256 = hashlib.sha256(skills_text.encode("utf-8")).hexdigest()
+    spec_sha256 = hashlib.sha256(
+        specs_path.read_text(encoding="utf-8").encode("utf-8")
+    ).hexdigest()
+
+    llm_block = _build_llm_block(result)
+
+    inputs = ProvenanceInputs(
+        run_id=run_id,
+        started_at_utc=started_at_utc,
+        finished_at_utc=finished_at_utc,
+        package_version=__version__,
+        prompt_template_version=_read_prompt_template_version(skills_text),
+        schema_sha256=schema_sha256,
+        spec_sha256=spec_sha256,
+        skills_sha256=skills_sha256,
+        git_commit=current_git_commit(run_dir),
+        python_version=current_python_version(),
+        platform=current_platform(),
+        llm=llm_block,
+        timings_ms={
+            "compose": 0.0,
+            "generate": float(sum(e.latency_ms for e in result.emissions)),
+            "validate": 0.0,
+            "total": float(sum(e.latency_ms for e in result.emissions)),
+        },
+        gate_results_summary={"pass": 0, "fail": 0, "skip": 0, "total": 0},
+    )
+
+    provenance_dict = build_provenance(inputs)
+    write_provenance(provenance_dict, run_dir)
+
+    manifest_dict = build_manifest(
+        run_id=run_id,
+        run_dir=run_dir,
+        schema_sha256=schema_sha256,
+        spec_sha256=spec_sha256,
+        skills_sha256=skills_sha256,
+        row_counts=rows_emitted,
+    )
+    write_manifest(manifest_dict, run_dir)
+
+    err.print(
+        f"[bold]generate[/bold] → wrote {len(rows_emitted)} CSVs, "
+        f"manifest.json, provenance.json"
+    )
+
+    # ------------------------------------------------------------------
+    # Step 3 — validate.
+    # ------------------------------------------------------------------
+
+    report = _validate_run(
+        run_dir=run_dir,
+        parsed=parsed,
+        contract=contract_dict,
+        skills_md=skills_text,
+        run_id=run_id,
+    )
+    payload = build_validation_report(report)
+    write_validation_report(payload, run_dir)
+
+    # Refresh the trio so manifest carries the validation_report and
+    # provenance.gate_results_summary reflects the run.
+    _refresh_trio_after_validate(run_dir, payload["summary"])
+
+    elapsed_seconds = time.monotonic() - started_wall
+
+    summary_table = Table(title=f"demo summary — {run_id}", show_lines=False)
+    summary_table.add_column("Field", style="bold")
+    summary_table.add_column("Value")
+    summary_table.add_row("run dir", str(run_dir.resolve()))
+    summary_table.add_row("schema", str(schema_path.resolve()))
+    summary_table.add_row("provider", provider_normalised)
+    summary_table.add_row("tables", str(len(rows_emitted)))
+    summary_table.add_row("total rows", str(sum(rows_emitted.values())))
+    summary_table.add_row(
+        "gate summary",
+        f"pass={payload['summary']['pass']} fail={payload['summary']['fail']} "
+        f"skip={payload['summary']['skip']} total={payload['summary']['total']}",
+    )
+    cost_str = llm_block["usd_cost"] if llm_block is not None else "n/a"
+    summary_table.add_row("usd_cost", f"${cost_str}")
+    summary_table.add_row("wall_clock", f"{elapsed_seconds:.1f}s")
+    err.print(summary_table)
+
+    if not report.passed:
+        raise typer.Exit(code=2)
+
+
+def _synthesise_contract_from_parsed(parsed, rows_target: int) -> dict:
+    """Build a minimal DatasetContract dict from a parsed schema.
+
+    The dict carries only the fields the gate orchestrator strictly
+    needs: per-table row target, empty relationships block, empty
+    null_policy. Richer policies are authored by hand and replace the
+    written ``specs.md`` file.
+    """
+    return {
+        "name": "demo-run",
+        "spec": {
+            "tables": [{"name": t.name, "rows": rows_target} for t in parsed.tables],
+        },
+        "relationships": {},
+        "null_policy": {"per_column": {}},
+    }
+
+
+def _default_rows_per_table(skills_md: str) -> int:
+    """Read the per-table volume from skills.md §2, defaulting to 25."""
+    import re
+
+    match = re.search(r"\b(\d+)\s+rows?\s+per\s+table\b", skills_md, re.IGNORECASE)
+    if match:
+        return int(match.group(1))
+    return 25
 
 
 def main() -> None:

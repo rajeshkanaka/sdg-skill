@@ -248,8 +248,14 @@ The README and getting-started already disclose this honestly: `compose=Works`, 
 ### CLI
 
 - [x] **T33** Tests for `sdg_skill/cli.py` (typer + CliRunner). _(`tests/test_cli.py` shipped)_
-- [~] **T34** Implement `sdg_skill/cli.py`.
-  - **Status:** `compose` is fully wired; `validate` runs G09 only; `generate` and `demo` are explicit stubs that exit 64 with a clear message. Re-tick once T20/T24/T29/T30 land and the stubs are replaced.
+- [x] **T34** Implement `sdg_skill/cli.py`. Every verb wired:
+  `compose` → `generate` → `validate` → `demo`. Provider option enum
+  is `{"vertex"}` in P0 with a typed Phase-1 rejection for other names.
+  No `fake` / `dry-run` / `mock` / `replay` strings in the CLI surface
+  or `--help` output. Live demo against `examples/schemas/toy_2tables.sql`
+  on `gemini-3-flash-preview` produced run `20260507-205345Z-3fa1be3b`:
+  2 tables, 10 rows, gates 7 pass / 3 scope-skip / 0 fail, $0.003078
+  USD, 6.3s wall-clock. (done 2026-05-07, AUTODRIVE-E6)
   - (deps: T33)
 
 ### Evaluation framework

@@ -250,7 +250,16 @@ A run is green only when every applicable gate passes.
 
 ## Status
 
-The contract grammar covers metadata, a SHA-pinned schema reference, table and column shapes with FK relationships, a missingness-mechanism block, and a language-model directives block. The reportcard rates the shipped tool **B+** against universal-data-contract research; the next planned increments are reproducibility (`seed` and `idempotency`), a structured PII taxonomy, and validator severity tiers.
+The runtime path is closed. The four CLI verbs are wired end-to-end:
+
+| Verb       | State                              | Notes                                                         |
+|------------|------------------------------------|---------------------------------------------------------------|
+| `compose`  | Works                              | schema.sql → skills.md + parsed_schema.json + compose_meta.json |
+| `generate` | Works (provider: vertex)           | live Gemini calls; writes per-table CSVs + manifest + provenance |
+| `validate` | Works (G01–G10)                    | pure-Python gates; refreshes manifest + provenance after the run |
+| `demo`     | Works (provider: vertex)           | chains compose → generate → validate; emits the full trio + summary |
+
+Authoring grammar covers metadata, a SHA-pinned schema reference, table and column shapes with FK relationships, a missingness-mechanism block, and a language-model directives block. The reportcard rates the shipped tool **B+** against universal-data-contract research; the next planned increments are reproducibility (`seed` and `idempotency`), a structured PII taxonomy, and validator severity tiers.
 
 Pointers: `STATE.md` (active work), `TASKS.md` (work breakdown), `PLAN.md` (rationale), [`docs/plans/`](./docs/plans/) (campaign and review docs), [`reportcard.md`](./reportcard.md) (current grade).
 

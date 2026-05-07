@@ -132,6 +132,32 @@ def test_generate_help_advertises_vertex_only(runner):
         assert forbidden not in plain, f"help text leaks {forbidden!r}: {plain}"
 
 
-def test_demo_stub_exits_64(runner):
-    result = runner.invoke(app, ["demo"])
+def _strip_ansi(s: str) -> str:
+    import re
+
+    return re.sub(r"\x1b\[[0-9;]*m", "", s)
+
+
+def test_demo_help_documents_provider_lock(runner):
+    """Demo is now wired end-to-end. The stub is gone; the help text must
+    declare provider scope (vertex only in P0) and reject the offline flags."""
+    result = runner.invoke(app, ["demo", "--help"], terminal_width=300)
+    assert result.exit_code == 0
+    plain = _strip_ansi(result.stdout)
+    assert "--schema" in plain
+    assert "--provider" in plain
+    assert "vertex" in plain.lower()
+    for forbidden in ("fake", "dry-run", "mock", "replay"):
+        assert forbidden not in plain, f"help text leaks {forbidden!r}: {plain}"
+
+
+def test_demo_rejects_unknown_provider(runner, tmp_path, monkeypatch):
+    """The demo verb must reject any provider that is not 'vertex' in Phase 0."""
+    monkeypatch.chdir(tmp_path)
+    schema = tmp_path / "schema.sql"
+    schema.write_text("CREATE TABLE t (id SERIAL PRIMARY KEY);\n", encoding="utf-8")
+    result = runner.invoke(
+        app, ["demo", "--schema", str(schema), "--provider", "anthropic"]
+    )
     assert result.exit_code == 64
+    assert "Phase 1" in _strip_ansi(result.stdout + (result.stderr or ""))
