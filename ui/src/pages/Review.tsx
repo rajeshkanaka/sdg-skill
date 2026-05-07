@@ -2,17 +2,31 @@ import { useState } from "react";
 import { api } from "../lib/api";
 import { YamlPreview } from "../components/YamlPreview";
 import { useApp } from "../store";
+import type { LLMOutputFormat, RealismTarget } from "../types";
+
+const OUTPUT_FORMATS: LLMOutputFormat[] = ["csv", "json", "jsonl", "sql_insert"];
+const REALISM_TARGETS: RealismTarget[] = ["low", "medium", "high"];
 
 export function ReviewPage() {
   const yamlPreview = useApp((s) => s.yamlPreview);
   const issues = useApp((s) => s.issues);
   const setIssues = useApp((s) => s.setIssues);
   const form = useApp((s) => s.form);
+  const setForm = useApp((s) => s.setForm);
   const setToast = useApp((s) => s.setToast);
   const setPage = useApp((s) => s.setPage);
+  const parsed = useApp((s) => s.parsed);
 
   const [validating, setValidating] = useState(false);
   const [valid, setValid] = useState<null | boolean>(null);
+
+  // Count is based on the *parsed* DDL (true FKs), not pattern-suggested
+  // generators — those can over-count (e.g. iCreatedBy heuristic fires on
+  // columns the parser did not detect as FK).
+  const fkColumnCount = (parsed?.tables ?? []).reduce(
+    (acc, t) => acc + t.columns.filter((c) => c.fk_target).length,
+    0
+  );
 
   const tableCount = form.tables.filter((t) => t.enabled).length;
   const fkCount = form.tables.reduce(
@@ -67,6 +81,124 @@ export function ReviewPage() {
             Final check. Validate, then save.
           </p>
         </header>
+
+        <details
+          className="card p-4 text-sm"
+          data-testid="llm-directives-expander"
+        >
+          <summary className="cursor-pointer text-sm font-semibold select-none">
+            LLM directives <span className="text-ink-400 font-normal">(optional)</span>
+          </summary>
+          <p className="mt-2 text-xs text-ink-400">
+            FK columns are automatically added to <code>do_not_invent[]</code>:{" "}
+            <strong data-testid="llm-fk-count">{fkColumnCount}</strong> column
+            {fkColumnCount === 1 ? "" : "s"}.
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1 text-xs">
+              <span className="text-ink-400">preferred model</span>
+              <input
+                data-testid="llm-preferred-model"
+                className="input"
+                placeholder="claude-sonnet-4-6"
+                value={form.llm_preferred_model ?? ""}
+                onChange={(e) =>
+                  setForm({
+                    llm_preferred_model: e.target.value ? e.target.value : null,
+                  })
+                }
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs">
+              <span className="text-ink-400">token budget / row</span>
+              <input
+                data-testid="llm-token-budget"
+                className="input"
+                type="number"
+                min={1}
+                value={form.llm_token_budget_per_row ?? ""}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const v = raw === "" ? null : Math.max(1, Number(raw));
+                  setForm({ llm_token_budget_per_row: v });
+                }}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs">
+              <span className="text-ink-400">batch size</span>
+              <input
+                data-testid="llm-batch-size"
+                className="input"
+                type="number"
+                min={1}
+                value={form.llm_batch_size ?? ""}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const v = raw === "" ? null : Math.max(1, Number(raw));
+                  setForm({ llm_batch_size: v });
+                }}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs">
+              <span className="text-ink-400">output format</span>
+              <select
+                data-testid="llm-output-format"
+                className="input"
+                value={form.llm_output_format ?? ""}
+                onChange={(e) =>
+                  setForm({
+                    llm_output_format: e.target.value
+                      ? (e.target.value as LLMOutputFormat)
+                      : null,
+                  })
+                }
+              >
+                <option value="">(unset)</option>
+                {OUTPUT_FORMATS.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs">
+              <span className="text-ink-400">realism target</span>
+              <select
+                data-testid="llm-realism-target"
+                className="input"
+                value={form.llm_realism_target ?? ""}
+                onChange={(e) =>
+                  setForm({
+                    llm_realism_target: e.target.value
+                      ? (e.target.value as RealismTarget)
+                      : null,
+                  })
+                }
+              >
+                <option value="">(unset)</option>
+                {REALISM_TARGETS.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs">
+              <span className="text-ink-400">domain voice</span>
+              <input
+                data-testid="llm-domain-voice"
+                className="input"
+                placeholder="matter-of-fact"
+                value={form.llm_domain_voice ?? ""}
+                onChange={(e) =>
+                  setForm({
+                    llm_domain_voice: e.target.value ? e.target.value : null,
+                  })
+                }
+              />
+            </label>
+          </div>
+        </details>
 
         <ul className="card p-4 space-y-2 text-sm" data-testid="review-summary">
           <li>

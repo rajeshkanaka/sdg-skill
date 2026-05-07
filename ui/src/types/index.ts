@@ -13,6 +13,10 @@ export type Compliance = "none" | "pii" | "pci" | "hipaa";
 
 export type NullMechanism = "MCAR" | "MAR" | "MNAR";
 
+export type LLMOutputFormat = "csv" | "json" | "jsonl" | "sql_insert";
+
+export type RealismTarget = "low" | "medium" | "high";
+
 export interface Suggestion {
   generator: string;
   pii: boolean;
@@ -71,6 +75,12 @@ export interface FormState {
   schema_ddl_version?: string | null;
   null_policy_default?: number | null;
   null_policy_mechanism?: NullMechanism | null;
+  llm_preferred_model?: string | null;
+  llm_token_budget_per_row?: number | null;
+  llm_batch_size?: number | null;
+  llm_output_format?: LLMOutputFormat | null;
+  llm_realism_target?: RealismTarget | null;
+  llm_domain_voice?: string | null;
   requires: Record<string, string>;
   tables: TableChoice[];
   banned: string[];

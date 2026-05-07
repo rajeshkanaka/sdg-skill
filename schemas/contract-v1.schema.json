@@ -77,11 +77,57 @@
         "schema_reference": { "$ref": "#/$defs/SchemaReference" },
         "defaults":         { "$ref": "#/$defs/Defaults" },
         "null_policy":      { "$ref": "#/$defs/NullPolicy" },
+        "llm":              { "$ref": "#/$defs/LLMDirectives" },
         "reference_data":   { "$ref": "#/$defs/ReferenceData" },
         "tables":           { "$ref": "#/$defs/Tables" },
         "relationships":    { "type": "array", "items": { "$ref": "#/$defs/Relationship" } },
         "validators":       { "type": "array", "items": { "$ref": "#/$defs/Validator" } },
         "banned":           { "type": "array", "items": { "type": "string" }, "description": "Hard 'do not invent' English bullets surfaced verbatim to the LLM." }
+      }
+    },
+
+    "LLMDirectives": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Hints the data-generating LLM consumes verbatim. Research §C, §D row 10: pinning model, token budget, refusal handling, and content-safety policy converts an authoring document into an executable prompt-pack.",
+      "properties": {
+        "preferred_model":      { "type": "string", "description": "e.g. 'claude-sonnet-4-6'. Free-form; the runner is the source of truth on availability." },
+        "token_budget_per_row": { "type": "integer", "minimum": 1 },
+        "batch_size":           { "type": "integer", "minimum": 1 },
+        "output_format":        { "enum": ["csv", "json", "jsonl", "sql_insert"] },
+        "refusal_handling": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "on_refusal":  { "enum": ["skip_and_log", "retry_with_safer_prompt", "abort"] },
+            "max_retries": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "content_safety": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "block_categories": {
+              "type": "array",
+              "items": { "enum": ["violence", "self_harm", "csam", "hate_speech", "weapons", "other"] }
+            },
+            "pii_invention_policy": { "enum": ["forbid", "allow_for_obvious_synthetic_only"] }
+          }
+        },
+        "do_not_invent": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Top-level list of 'table.column' references the LLM must source from the parent / reference_data, never synthesize. The composer auto-populates this from FK columns; user entries are merged."
+        },
+        "prompt_hints": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "realism_target": { "enum": ["low", "medium", "high"] },
+            "domain_voice":   { "type": "string" },
+            "avoid_phrases":  { "type": "array", "items": { "type": "string" } }
+          }
+        }
       }
     },
 

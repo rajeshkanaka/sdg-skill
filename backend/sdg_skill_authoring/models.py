@@ -118,6 +118,8 @@ class TableChoice(BaseModel):
 
 
 NullMechanism = Literal["MCAR", "MAR", "MNAR"]
+LLMOutputFormat = Literal["csv", "json", "jsonl", "sql_insert"]
+RealismTarget = Literal["low", "medium", "high"]
 
 
 class FormState(BaseModel):
@@ -135,6 +137,12 @@ class FormState(BaseModel):
     schema_ddl_version: str | None = None
     null_policy_default: float | None = None
     null_policy_mechanism: NullMechanism | None = None
+    llm_preferred_model: str | None = None
+    llm_token_budget_per_row: int | None = None
+    llm_batch_size: int | None = None
+    llm_output_format: LLMOutputFormat | None = None
+    llm_realism_target: RealismTarget | None = None
+    llm_domain_voice: str | None = None
     requires: dict[str, str] = Field(default_factory=lambda: {"india": "^1.0.0"})
     tables: list[TableChoice] = Field(default_factory=list)
     banned: list[str] = Field(default_factory=list)

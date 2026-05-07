@@ -177,6 +177,9 @@ def _build_spec(ctx: _ComposeContext) -> CommentedMap:
     null_policy = _build_null_policy(ctx)
     if null_policy is not None:
         spec["null_policy"] = null_policy
+    llm = _build_llm(ctx)
+    if llm is not None:
+        spec["llm"] = llm
     spec["tables"] = _build_tables(ctx)
     rels = _build_relationships(ctx)
     if rels:
@@ -184,6 +187,73 @@ def _build_spec(ctx: _ComposeContext) -> CommentedMap:
     if ctx.form.banned:
         spec["banned"] = CommentedSeq(ctx.form.banned)
     return spec
+
+
+def _fk_dot_paths(parsed: ParsedSchema) -> list[str]:
+    """Return 'tableName.columnName' for every FK column, lex-sorted for
+    determinism. Used by _build_llm to auto-populate do_not_invent."""
+    out: list[str] = []
+    for t in parsed.tables:
+        for c in t.columns:
+            if c.fk_target is not None:
+                out.append(f"{t.name}.{c.name}")
+    return sorted(out)
+
+
+def _build_llm(ctx: _ComposeContext) -> CommentedMap | None:
+    """Build the spec.llm directives block.
+
+    Always emits `do_not_invent[]` when the parsed schema has any FK
+    column — those rows MUST come from the parent, never be synthesized.
+    User-set fields layer on top. When `compliance != none`, the
+    composer also defaults `content_safety.pii_invention_policy` to
+    `forbid` so the LLM doesn't leak invented identities.
+
+    Returns None when nothing is set AND no FK columns exist (toy
+    schemas).
+    """
+    fk_paths = _fk_dot_paths(ctx.parsed)
+    user_set_any = any(
+        v is not None
+        for v in (
+            ctx.form.llm_preferred_model,
+            ctx.form.llm_token_budget_per_row,
+            ctx.form.llm_batch_size,
+            ctx.form.llm_output_format,
+            ctx.form.llm_realism_target,
+            ctx.form.llm_domain_voice,
+        )
+    )
+    if not fk_paths and not user_set_any and ctx.form.compliance == "none":
+        return None
+
+    llm = CommentedMap()
+    if ctx.form.llm_preferred_model:
+        llm["preferred_model"] = ctx.form.llm_preferred_model
+    if ctx.form.llm_token_budget_per_row is not None:
+        llm["token_budget_per_row"] = int(ctx.form.llm_token_budget_per_row)
+    if ctx.form.llm_batch_size is not None:
+        llm["batch_size"] = int(ctx.form.llm_batch_size)
+    if ctx.form.llm_output_format:
+        llm["output_format"] = ctx.form.llm_output_format
+
+    if ctx.form.compliance != "none":
+        cs = CommentedMap()
+        cs["pii_invention_policy"] = "forbid"
+        llm["content_safety"] = cs
+
+    if fk_paths:
+        llm["do_not_invent"] = CommentedSeq(fk_paths)
+
+    if ctx.form.llm_realism_target or ctx.form.llm_domain_voice:
+        ph = CommentedMap()
+        if ctx.form.llm_realism_target:
+            ph["realism_target"] = ctx.form.llm_realism_target
+        if ctx.form.llm_domain_voice:
+            ph["domain_voice"] = ctx.form.llm_domain_voice
+        llm["prompt_hints"] = ph
+
+    return llm if len(llm) > 0 else None
 
 
 def _build_null_policy(ctx: _ComposeContext) -> CommentedMap | None:
@@ -446,6 +516,21 @@ def form_from_yaml(text: str, parsed: ParsedSchema | None = None) -> FormState:
                 if key in index and cc.null_rate is None:
                     cc.null_rate = index[key]
 
+    # Read spec.llm fields back onto FormState (best-effort; do_not_invent
+    # is always re-derived from FK on next compose so we don't store it).
+    llm = spec.get("llm") or {}
+    if not isinstance(llm, dict):
+        llm = {}
+    llm_preferred_model = llm.get("preferred_model")
+    llm_token_budget = llm.get("token_budget_per_row")
+    llm_batch_size = llm.get("batch_size")
+    llm_output_format = llm.get("output_format")
+    llm_prompt_hints = llm.get("prompt_hints") or {}
+    if not isinstance(llm_prompt_hints, dict):
+        llm_prompt_hints = {}
+    llm_realism = llm_prompt_hints.get("realism_target")
+    llm_voice = llm_prompt_hints.get("domain_voice")
+
     return FormState(
         name=str(metadata.get("name", "untitled")),
         description=str(metadata.get("description", "")),
@@ -459,6 +544,20 @@ def form_from_yaml(text: str, parsed: ParsedSchema | None = None) -> FormState:
         schema_ddl_version=str(ddl_version) if ddl_version else None,
         null_policy_default=float(np_default) if np_default is not None else None,
         null_policy_mechanism=np_mech if np_mech in {"MCAR", "MAR", "MNAR"} else None,
+        llm_preferred_model=str(llm_preferred_model) if llm_preferred_model else None,
+        llm_token_budget_per_row=int(llm_token_budget)
+        if isinstance(llm_token_budget, (int, float))
+        else None,
+        llm_batch_size=int(llm_batch_size)
+        if isinstance(llm_batch_size, (int, float))
+        else None,
+        llm_output_format=llm_output_format
+        if llm_output_format in {"csv", "json", "jsonl", "sql_insert"}
+        else None,
+        llm_realism_target=llm_realism
+        if llm_realism in {"low", "medium", "high"}
+        else None,
+        llm_domain_voice=str(llm_voice) if llm_voice else None,
         requires={k: str(v) for k, v in dict(requires).items()},
         tables=tables,
         banned=list(spec.get("banned") or []),
