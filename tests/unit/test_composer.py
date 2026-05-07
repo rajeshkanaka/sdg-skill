@@ -52,13 +52,21 @@ def test_compose_includes_metadata(parsed_delta_astra):
     assert "compliance: pii" in text
 
 
-def test_compose_topo_sort_master_tables_first(parsed_delta_astra):
+def test_compose_topo_sort_respects_audit_fks(parsed_delta_astra):
+    """`tblRoleMaster.iCreatedBy` references `tblUserMaster` (declared via
+    `ALTER TABLE ADD CONSTRAINT FOREIGN KEY` — see
+    `test_parser_alter_table_fks.py`). With those FKs detected, the
+    correct topological order places `tblUserMaster` *before*
+    `tblRoleMaster`. tblCustOrganizations comes first because it is the
+    only table tblUserMaster depends on, breaking the
+    tblCustOrganizations ↔ tblUserMaster audit cycle."""
     form = _form_for(parsed_delta_astra)
     text = compose(form, parsed_delta_astra)
-    # Master tables should appear before tables that reference them.
-    role_pos = text.find("tblRoleMaster:")
+    cust_pos = text.find("tblCustOrganizations:")
     user_pos = text.find("tblUserMaster:")
-    assert role_pos > 0 and user_pos > role_pos
+    role_pos = text.find("tblRoleMaster:")
+    assert cust_pos > 0 < user_pos < role_pos
+    assert cust_pos < user_pos
 
 
 def test_compose_fk_columns_marked_do_not_invent(parsed_delta_astra):

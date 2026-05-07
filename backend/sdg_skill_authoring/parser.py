@@ -9,21 +9,111 @@ Notes
 - Quoted identifiers ("tblFoo") are preserved verbatim; case is meaningful.
 - Inline `REFERENCES tableX (colY)` is detected as FK.
 - Table-level `FOREIGN KEY (col) REFERENCES other(c)` is also detected.
+- Top-level `ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY (col) REFERENCES
+  other(c)` is detected by a regex pre-pass and merged onto the matching
+  ParsedColumn — needed for the circular-FK pattern (master tables whose
+  ``iCreatedBy`` audit column references ``tblUserMaster`` which itself
+  references the master tables).
 - `UNIQUE` (column-level) and `UNIQUE (a, b)` (table-level) are captured.
 - `CHECK ("col" IN (...))` raw text is kept on the column for downstream
   pattern-matching enum extraction; we do **not** evaluate it.
+- ``CREATE EXTENSION``, ``CREATE OR REPLACE FUNCTION ... $$ ... $$``, and
+  ``ALTER TABLE`` blocks are stripped from the DDL before sqlglot parses
+  it, so its ``unsupported syntax`` warnings stay out of the logs. The
+  SHA, however, is computed from the *full, unstripped* DDL — the
+  contract pin must be insensitive to which sqlglot release we ship.
 - We never raise on unknown types; we surface warnings in `parse_warnings`.
 """
 from __future__ import annotations
 
 import hashlib
+import logging
+import re
 from collections.abc import Iterable
+from dataclasses import replace
 from pathlib import Path
 
 import sqlglot
 from sqlglot import exp
 
 from .models import DDLFlavor, ParsedColumn, ParsedSchema, ParsedTable
+
+# sqlglot logs `unsupported syntax — falling back to Command` warnings on
+# CREATE EXTENSION / ALTER TABLE / CREATE FUNCTION. We strip those before
+# handing the DDL to sqlglot, but we still silence the logger as a
+# belt-and-braces guard against future patterns.
+logging.getLogger("sqlglot").setLevel(logging.ERROR)
+
+
+# Regex helpers for the pre-strip + ALTER TABLE FK extraction pass.
+# Identifiers may be PostgreSQL-style double-quoted ("foo") or bare (foo).
+_IDENT = r'(?:"[^"]+"|[A-Za-z_][\w]*)'
+
+_ALTER_TABLE_BLOCK = re.compile(
+    rf"\bALTER\s+TABLE\s+(?P<table>{_IDENT})\s+(?P<body>.+?);",
+    re.IGNORECASE | re.DOTALL,
+)
+
+_FK_CLAUSE = re.compile(
+    rf"\bADD\s+CONSTRAINT\s+{_IDENT}\s+"
+    rf"FOREIGN\s+KEY\s*\(\s*(?P<col>{_IDENT})\s*\)\s*"
+    rf"REFERENCES\s+(?P<ref_table>{_IDENT})\s*"
+    rf"\(\s*(?P<ref_col>{_IDENT})\s*\)",
+    re.IGNORECASE,
+)
+
+_CREATE_EXTENSION = re.compile(
+    r"\bCREATE\s+EXTENSION\b[^;]*;",
+    re.IGNORECASE,
+)
+
+# `CREATE OR REPLACE FUNCTION ... AS $$ <body> $$ [LANGUAGE x] ;` — the
+# `$$ ... $$` dollar-quoted block can contain semicolons, so we cannot
+# split-by-`;`. We match the outer envelope.
+_CREATE_FUNCTION = re.compile(
+    r"\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\b[^$]*?\$\$.*?\$\$\s*"
+    r"(?:LANGUAGE\s+\w+\s*)?;",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _unquote(ident: str) -> str:
+    """Strip surrounding double-quotes from a PostgreSQL identifier."""
+    return (
+        ident[1:-1]
+        if len(ident) >= 2 and ident[0] == '"' and ident[-1] == '"'
+        else ident
+    )
+
+
+def _extract_alter_table_fks(ddl: str) -> dict[str, dict[str, tuple[str, str]]]:
+    """Return ``{table_name: {column_name: (ref_table, ref_col)}}`` for every
+    ``ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY`` clause in ``ddl``.
+
+    Multiple comma-separated ``ADD CONSTRAINT`` clauses inside one
+    ``ALTER TABLE`` statement are all captured.
+    """
+    out: dict[str, dict[str, tuple[str, str]]] = {}
+    for m in _ALTER_TABLE_BLOCK.finditer(ddl):
+        table = _unquote(m.group("table"))
+        body = m.group("body")
+        for fk in _FK_CLAUSE.finditer(body):
+            col = _unquote(fk.group("col"))
+            ref_table = _unquote(fk.group("ref_table"))
+            ref_col = _unquote(fk.group("ref_col"))
+            out.setdefault(table, {})[col] = (ref_table, ref_col)
+    return out
+
+
+def _strip_unsupported(ddl: str) -> str:
+    """Remove the statements sqlglot cannot fully model. Their FK info
+    (the only piece our pipeline cares about) was extracted upstream of
+    this call; the rest is non-load-bearing for synthetic-data generation.
+    """
+    for pattern in (_CREATE_EXTENSION, _CREATE_FUNCTION, _ALTER_TABLE_BLOCK):
+        ddl = pattern.sub("", ddl)
+    return ddl
+
 
 # Heuristic flavor detection — small, explicit, no LLM.
 _FLAVOR_HINTS: dict[DDLFlavor, tuple[str, ...]] = {
@@ -76,11 +166,18 @@ def parse_ddl(ddl: str, flavor: DDLFlavor | None = None) -> ParsedSchema:
     if dialect == "sqlserver":
         dialect = "tsql"
 
+    # Pull ALTER TABLE FKs and CREATE-FUNCTION/EXTENSION blocks OUT of
+    # the DDL before sqlglot sees it. The SHA is still computed from the
+    # full, unstripped form — the contract pin must not depend on which
+    # statement classes we choose to filter.
+    alter_table_fks = _extract_alter_table_fks(ddl)
+    stripped = _strip_unsupported(ddl)
+
     warnings: list[str] = []
     tables: list[ParsedTable] = []
 
     try:
-        statements = sqlglot.parse(ddl, read=dialect)
+        statements = sqlglot.parse(stripped, read=dialect)
     except sqlglot.errors.ParseError as exc:
         warnings.append(f"top-level parse error: {exc}")
         statements = []
@@ -97,12 +194,37 @@ def parse_ddl(ddl: str, flavor: DDLFlavor | None = None) -> ParsedSchema:
         except Exception as exc:  # never let one table kill the parse
             warnings.append(f"failed to parse table: {exc}")
 
+    enriched = tuple(_merge_alter_table_fks(t, alter_table_fks) for t in tables)
+
     return ParsedSchema(
         ddl_flavor=detected,
         sha256=sha256_hex(ddl),
-        tables=tuple(tables),
+        tables=enriched,
         parse_warnings=tuple(warnings),
     )
+
+
+def _merge_alter_table_fks(
+    table: ParsedTable,
+    alter_table_fks: dict[str, dict[str, tuple[str, str]]],
+) -> ParsedTable:
+    """Stamp ALTER TABLE FK targets onto matching ParsedColumn entries.
+
+    Inline ``REFERENCES`` always wins — those carry the same target as
+    the ALTER TABLE shape would, and inline declarations are the canonical
+    form when both are present. We only fill in ``fk_target`` when the
+    column has none yet.
+    """
+    fks = alter_table_fks.get(table.name)
+    if not fks:
+        return table
+    new_columns = tuple(
+        replace(c, fk_target=fks[c.name])
+        if (c.fk_target is None and c.name in fks)
+        else c
+        for c in table.columns
+    )
+    return replace(table, columns=new_columns)
 
 
 def parse_file(path: str | Path) -> ParsedSchema:

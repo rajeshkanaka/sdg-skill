@@ -215,6 +215,100 @@ When `compliance != none`, the composer defaults
 
 ---
 
+## ADR-012: parser strips and regex-extracts ALTER TABLE FKs
+
+**Date:** 2026-05-07
+**Status:** Accepted
+
+### Context
+
+PostgreSQL allows breaking a circular FK between two tables by declaring
+the columns first and adding the constraint later via `ALTER TABLE …
+ADD CONSTRAINT … FOREIGN KEY`. Delta Astra uses this pattern for the 8
+audit FKs on its 4 master tables (`tblRoleMaster`,
+`tblFileFormatMaster`, `tblCustOrganizations`, `tblUserMaster`).
+
+`sqlglot` 27.x falls back to an opaque `Command` node for these statements
+and emits a "contains unsupported syntax" warning. The original parser
+only walked `exp.Create` AST nodes, so those 8 FKs silently disappeared
+from the parsed schema — and from the composer's auto-built
+`spec.llm.do_not_invent[]` list. The composer was under-counting FKs by
+~15% on a real schema; the e2e test caught it only because its bound
+was loose (`>= 5`).
+
+### Decision
+
+The parser runs a regex pre-pass over the raw DDL:
+
+1. `_extract_alter_table_fks(ddl)` walks every `ALTER TABLE … ADD
+   CONSTRAINT … FOREIGN KEY (col) REFERENCES other(col)` clause, including
+   multiple comma-separated `ADD CONSTRAINT` clauses inside one
+   statement, and returns `{table: {col: (ref_table, ref_col)}}`.
+2. `_strip_unsupported(ddl)` removes the statements sqlglot cannot model
+   (`CREATE EXTENSION`, `CREATE OR REPLACE FUNCTION … $$ … $$`, and
+   `ALTER TABLE …`) before sqlglot parses the file.
+3. Extracted FKs are merged onto matching `ParsedColumn` entries —
+   inline `REFERENCES` always wins; ALTER TABLE fills only when
+   `fk_target is None`.
+4. `logging.getLogger("sqlglot").setLevel(logging.ERROR)` is set at
+   module load as a belt-and-braces guard against future sqlglot
+   warning patterns.
+
+### Consequences
+
+- 8 missed FKs on Delta Astra recovered; `do_not_invent[]` lifts from
+  44 to 52 entries.
+- Topological sort changed to reflect the real dependency graph;
+  `tblUserMaster` now precedes `tblRoleMaster` because the latter has an
+  audit FK to the former. The cycle (`tblCustOrganizations` ↔
+  `tblUserMaster`) is broken by the existing min-unmet-deps tiebreak.
+- The contract pin SHA is computed from the **full, unstripped** DDL —
+  this decision must not invalidate previously-saved `specs.md` files.
+- Composite-FK ALTER TABLE statements (`FOREIGN KEY (a, b) REFERENCES …`)
+  are out of scope; the regex assumes single-column FKs. Filed as a
+  follow-up if a real schema needs it.
+
+---
+
+## ADR-013: SHA-keyed parse cache for the FastAPI surface
+
+**Date:** 2026-05-07
+**Status:** Accepted
+
+### Context
+
+The UI debounces `/compose` per keystroke, so a fast-typing author can
+issue 5-10 compose calls per second. Each call re-runs `parse_ddl()` on
+the full DDL — ~150 ms for the Delta Astra fixture — and re-emits the
+sqlglot warnings the user just stripped. That is wasted work and ugly
+log noise.
+
+### Decision
+
+`api.py` gains an `_parse_cached(raw_ddl, flavor)` helper backed by an
+`OrderedDict` keyed on `(sha256(LF-normalized_ddl), flavor)`, max 32
+entries, LRU eviction. A `threading.Lock` guards the OrderedDict so the
+FastAPI threadpool can hammer it safely. Concurrency is handled by
+double-checked locking: concurrent first-time misses on the same key
+may all run `parse_ddl` independently, but the first writer wins and
+subsequent threads return the winner's `ParsedSchema`.
+
+The newline normalization in the cache key matches `parse_ddl`'s SHA
+behavior, so a multipart-uploaded DDL (browser CRLF-normalized) and a
+raw JSON repost of the same DDL collapse to the same cache slot.
+
+### Consequences
+
+- Fast-path repeats now cost only the SHA computation (~3 ms for a
+  ~30 KB DDL).
+- The cache is per-process; restart loses it. That's intentional — it
+  is a request-debounce optimization, not a persistence layer.
+- The `/load` endpoint does not parse, so it does not interact with the
+  cache. The other three endpoints (`/parse`, `/compose`, `/validate`)
+  share one cache.
+
+---
+
 ## ADR-NNN: <title>  (template — copy this block for new ADRs)
 
 **Date:** YYYY-MM-DD

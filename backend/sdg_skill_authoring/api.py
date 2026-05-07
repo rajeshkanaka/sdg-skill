@@ -9,12 +9,23 @@ Endpoints
 - `GET /schema` — returns the JSON Schema (for the frontend RJSF form).
 - `GET /patterns` — returns the loaded pattern catalog (for debug/inspection).
 
+Parse caching
+-------------
+The UI debounces `/compose` per keystroke. Each request used to re-parse
+the entire DDL with sqlglot (~150 ms for a 16-table schema). The
+``_parse_cached`` helper memoizes ``parse_ddl(raw_ddl, flavor)`` keyed on
+``(sha256(normalized_ddl), flavor)``. Capacity defaults to 32 entries
+with LRU eviction; the lock guards the OrderedDict so the FastAPI
+threadpool can hammer it safely.
+
 CORS is permissive (local-only tool). Uvicorn is started by `make dev` or
 the Playwright e2e fixture.
 """
 from __future__ import annotations
 
 import json
+import threading
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +38,7 @@ from .composer import compose, form_from_yaml
 from .models import (
     ColumnSuggestion,
     ComposeResponse,
+    DDLFlavor,
     FormState,
     LoadRequest,
     LoadResponse,
@@ -36,9 +48,57 @@ from .models import (
     ValidateRequest,
     ValidateResponse,
 )
-from .parser import parse_ddl
+from .parser import ParsedSchema, parse_ddl, sha256_hex
 from .patterns import PatternMatcher
 from .validator import validate_yaml
+
+
+# ---------------------------------------------------------------------------
+# Parse cache — see module docstring.
+# ---------------------------------------------------------------------------
+
+_PARSE_CACHE: "OrderedDict[tuple[str, DDLFlavor | None], ParsedSchema]" = OrderedDict()
+_PARSE_CACHE_LOCK = threading.Lock()
+_PARSE_CACHE_MAX = 32
+
+
+def _parse_cached(raw_ddl: str, flavor: DDLFlavor | None = None) -> ParsedSchema:
+    """Memoized ``parse_ddl``. Key: ``(sha256(LF-normalized_ddl), flavor)``.
+
+    Newline normalization in the cache key matches ``parse_ddl``'s
+    behavior: a multipart upload (browser CRLF-normalized) and a raw JSON
+    POST of the same DDL collapse to the same cache slot — and to the
+    same SHA in the contract pin.
+
+    Thread-safe via double-checked locking. Concurrent first-time misses
+    on the same key may all run ``parse_ddl`` (independent work), but the
+    first one to complete the post-parse lock acquisition wins; the
+    others see its result and return it, discarding their own. So every
+    caller for the same ``(sha, flavor)`` ends up with the same
+    ``ParsedSchema`` object.
+    """
+    normalized = raw_ddl.replace("\r\n", "\n").replace("\r", "\n")
+    key = (sha256_hex(normalized), flavor)
+    with _PARSE_CACHE_LOCK:
+        cached = _PARSE_CACHE.get(key)
+        if cached is not None:
+            _PARSE_CACHE.move_to_end(key)
+            return cached
+    # Cache miss — parse outside the lock so concurrent misses on
+    # different keys don't serialize on a slow parse.
+    parsed = parse_ddl(raw_ddl, flavor)
+    with _PARSE_CACHE_LOCK:
+        # Another thread may have populated the cache while we parsed.
+        winner = _PARSE_CACHE.get(key)
+        if winner is not None:
+            _PARSE_CACHE.move_to_end(key)
+            return winner
+        _PARSE_CACHE[key] = parsed
+        _PARSE_CACHE.move_to_end(key)
+        while len(_PARSE_CACHE) > _PARSE_CACHE_MAX:
+            _PARSE_CACHE.popitem(last=False)
+    return parsed
+
 
 # Repo-root locations.
 _THIS_DIR = Path(__file__).resolve().parent
@@ -108,7 +168,7 @@ def create_app() -> FastAPI:
             raw = ddl
         else:
             raise HTTPException(status_code=400, detail="provide `file` or `ddl`")
-        parsed = parse_ddl(raw)
+        parsed = _parse_cached(raw)
         return _build_parsed_dto(parsed, matcher_cache)
 
     @app.post("/compose", response_model=ComposeResponse)
@@ -118,7 +178,7 @@ def create_app() -> FastAPI:
                 status_code=400,
                 detail="form.raw_ddl is required for compose; pass the original DDL.",
             )
-        parsed = parse_ddl(form.raw_ddl, form.ddl_flavor)
+        parsed = _parse_cached(form.raw_ddl, form.ddl_flavor)
         text = compose(form, parsed)
         return ComposeResponse(yaml_text=text)
 
@@ -127,7 +187,7 @@ def create_app() -> FastAPI:
         parsed = None
         if req.raw_ddl:
             try:
-                parsed = parse_ddl(req.raw_ddl, req.ddl_flavor)
+                parsed = _parse_cached(req.raw_ddl, req.ddl_flavor)
             except Exception:
                 # Parser failures shouldn't mask schema-level issues. The UI
                 # already surfaces parser warnings on /parse; here we just
