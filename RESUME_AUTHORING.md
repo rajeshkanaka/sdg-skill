@@ -91,6 +91,9 @@ disagrees, trust git.
 | C | Web UI | check `git log --grep "phase C"` |
 | C-tests | Playwright E2E | check `git log --grep "phase C-tests"` |
 | D | BUILD_REPORT.md + DoD | check `git log --grep "phase D"` |
+| E (incr 1/3) | Pin SHA + DDL flavor in YAML | commit `640e838` |
+| E (incr 2/3) | null_policy MCAR/MAR/MNAR + per-column null_rate | commit `c63536e` |
+| E (incr 3/3) | spec.llm directives + auto FK do_not_invent | commit `6439d4c` |
 
 ## NEXT STEP
 
@@ -107,15 +110,29 @@ disagrees, trust git.
 
 ## Definition of Done (briefing §8 — stop only when ALL true)
 
-- [ ] `make test` passes (unit + integration + e2e).
-- [ ] `pytest tests/e2e/` runs all 5 Playwright scenarios green.
-- [ ] CLI `--non-interactive answers.json` produces a valid `specs.md`.
-- [ ] Web UI `make dev` walks the 4 pages keyboard-only without console errors.
-- [ ] `examples/delta-astra/expected-specs.md` exists.
-- [ ] `docs/BUILD_LOG.md`, `DECISIONS.md`, `ARCHITECTURE.md`, `README.md` filled.
-- [ ] `.github/workflows/ci.yml` parses as YAML.
-- [ ] `git log --oneline` shows clean atomic commits with `feat:|fix:|test:|docs:|refactor:|chore:` prefixes.
-- [ ] `docs/BUILD_REPORT.md` exists with phase summary, LOC, coverage, test counts.
+- [x] `make test` passes (unit + integration + e2e). 181 green at 2026-05-07.
+- [x] `pytest tests/e2e/` runs Playwright scenarios green.
+      (5 original + null_policy + llm_directives = 7 e2e scenarios.)
+- [x] CLI `--non-interactive answers.json` produces a valid `specs.md`.
+- [x] Web UI `make dev` walks the pages keyboard-only without console errors.
+- [x] `examples/delta-astra/expected-specs.md` exists.
+- [x] `docs/BUILD_LOG.md`, `DECISIONS.md`, `ARCHITECTURE.md`, `README.md` filled.
+- [x] `.github/workflows/ci.yml` parses as YAML.
+- [x] `git log --oneline` shows clean atomic commits with `feat:|fix:|test:|docs:|refactor:|chore:` prefixes.
+- [x] `docs/BUILD_REPORT.md` exists with phase summary, LOC, coverage, test counts.
+
+### Phase E DoD (C+ → B+ campaign — 2026-05-07)
+
+- [x] 3 schema patches (incr 1/2/3) — `spec.schema_reference`,
+      `spec.null_policy`, `spec.llm`.
+- [x] 49 new unit tests across `test_schema_reference.py`,
+      `test_null_policy.py`, `test_llm_directives.py`.
+- [x] 2 new Playwright e2e scenarios (`test_e2e_null_policy.py`,
+      `test_e2e_llm_directives.py`).
+- [x] 3 manual real-Chrome walkthroughs documented in
+      `docs/BUILD_LOG.md`.
+- [x] `reportcard.md` regraded C+ → B+.
+- [x] 6 conventional-prefix commits pushed to `origin/main`.
 
 ## If you hit `IMPASSE.md`
 

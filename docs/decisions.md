@@ -112,6 +112,109 @@ domain packs`.
 
 ---
 
+## ADR-009: spec.schema_ref → spec.schema_reference (legacy alias kept)
+
+**Date:** 2026-05-07
+**Status:** Accepted
+
+### Context
+
+`spec.schema_ref` was a free-form string, throwing away the integrity
+primitive research §A calls out: pin the DDL by sha256. Phase E increment 1
+needed a structured object so the composer can stamp `path`, `sha256`,
+and `ddl_flavor`, and the validator can refuse a YAML whose pin disagrees
+with the parsed DDL.
+
+### Decision
+
+`spec.schema_reference` is now a `{path, sha256, ddl_flavor, ddl_version?,
+pinned_at?}` object. The legacy `spec.schema_ref` string is kept as a
+backward-compatible alias via `oneOf` — exactly one of the two must be
+present. The composer always emits the new shape; `form_from_yaml`
+accepts either. `validator.verify_sha_match()` surfaces a typed
+`sha_mismatch` issue when the pin disagrees with the parsed DDL.
+
+### Consequences
+
+- New contracts pin DDL bytes; renaming the file or swapping its
+  contents breaks loudly instead of silently.
+- Files written before increment 1 keep loading.
+- Parser normalizes `\r\n → \n` before hashing because browser-side
+  multipart upload would otherwise produce a different SHA than a raw
+  JSON post.
+
+---
+
+## ADR-010: null_policy ships with MCAR/MAR/MNAR (Rubin 1976)
+
+**Date:** 2026-05-07
+**Status:** Accepted
+
+### Context
+
+Reportcard §8 was D — the schema mentioned `null_rate` but had no field
+for the *missingness mechanism*. Research §C calls this the single most
+overlooked control: rate alone gives a synthetic dataset that fails
+correctness checks because it doesn't say *why* values are missing.
+
+### Decision
+
+Add `spec.null_policy: { default_null_rate, mechanism, per_column[] }`.
+`mechanism` is one of `MCAR`, `MAR`, `MNAR` (Rubin 1976). Composer emits
+the block when the form sets defaults OR any column has a `null_rate`;
+`form_from_yaml` reads it back round-trip.
+
+### Consequences
+
+- Per-column `null_rate` is now first-class and surfaced in the UI's
+  ConfigureModal as a slider.
+- The composer always emits a `generator` for every column (defaults to
+  `core.lorem_short`) so a column with only a `null_rate` still
+  validates.
+- HIPAA/GDPR taxonomy and disclosure-risk metrics remain follow-up work
+  (path B+ → A−).
+
+---
+
+## ADR-011: composer auto-lifts FK columns into spec.llm.do_not_invent
+
+**Date:** 2026-05-07
+**Status:** Accepted
+
+### Context
+
+Reportcard §10 was the worst-graded section (F). The contract had no
+LLM-pragmatic block — token budget, output format, refusal handling,
+content safety. The most LLM-relevant primitive (do not invent FK
+values) lived only as `do_not_invent: true` per-column, never lifted to
+a top-level list the LLM can reason about as a single instruction.
+
+### Decision
+
+Add `spec.llm` (LLMDirectives) with `preferred_model`,
+`token_budget_per_row`, `batch_size`, `output_format` enum,
+`refusal_handling`, `content_safety` (block categories +
+`pii_invention_policy`), `do_not_invent[]`, and `prompt_hints` (realism
+/ voice / avoid phrases). The composer auto-populates `do_not_invent[]`
+from every parsed FK column ("table.column", lex-sorted) so the LLM
+gets a single canonical list of "must source from parent" references.
+When `compliance != none`, the composer defaults
+`content_safety.pii_invention_policy: forbid`.
+
+### Consequences
+
+- Generated specs.md is now an executable prompt-pack, not just an
+  authoring document.
+- `do_not_invent[]` is a derived field — `form_from_yaml` does not
+  round-trip it; the composer rebuilds it from the parsed FK metadata
+  every time.
+- `validate_yaml(text, schema_path, parsed=None)` semantics extend to
+  emit a `sha_mismatch` issue when `parsed` is supplied. Symmetrical
+  with this ADR's "the composer trusts the parsed schema as source of
+  truth, not the YAML's pin."
+
+---
+
 ## ADR-NNN: <title>  (template — copy this block for new ADRs)
 
 **Date:** YYYY-MM-DD
