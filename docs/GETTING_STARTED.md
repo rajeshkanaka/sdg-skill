@@ -71,8 +71,10 @@ The validator checks the YAML against [`schemas/contract-v1.schema.json`](../sch
 
 ### 4. Compose the skill
 
+Run from the repo root. Prefix every `sdg-skill` invocation with `uv run` so the project's venv is used (a globally installed `sdg-skill` may be stale and missing subcommands).
+
 ```bash
-sdg-skill compose schema.sql --out runs/$(date +%s)/skills.md
+uv run sdg-skill compose schema.sql --out runs/$(date +%s)/skills.md
 ```
 
 The composer reads `schema.sql + specs.md` and writes `skills.md`. The artifact carries a frontmatter block with the schema hash, contract hash, model preferences, and timestamp — every field needed to reproduce a run later.
@@ -80,7 +82,7 @@ The composer reads `schema.sql + specs.md` and writes `skills.md`. The artifact 
 ### 5. Run the language model
 
 ```bash
-sdg-skill generate runs/<id>/skills.md --provider vertex
+uv run sdg-skill generate runs/<id>/skills.md --provider vertex
 ```
 
 Supported providers: `vertex`, `anthropic`, `openai`, `ollama`, plus a deterministic `fake` for offline tests. The model emits one block of rows per table, in foreign-key-aware topological order. (Note: `generate` is a stub in the current Phase 0 runtime — the wiring lands in the next milestone. The composer and validator paths work today.)
@@ -88,7 +90,7 @@ Supported providers: `vertex`, `anthropic`, `openai`, `ollama`, plus a determini
 ### 6. Validate the output
 
 ```bash
-sdg-skill validate runs/<id>/
+uv run sdg-skill validate runs/<id>/
 ```
 
 Ten release gates run in pure Python — row counts, FK orphans, uniques, enum membership, scoped URLs, exclusive-parent rules, distributions, null rates, skill-file structure, content safety. Any failed gate blocks the run; the report names the gate, the table, and the offending rows.
