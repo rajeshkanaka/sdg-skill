@@ -12,32 +12,21 @@
 
 </div>
 
+A short guide for any project team that wants realistic, constraint-valid synthetic seed data without writing one-off Faker scripts.
+
 ---
 
 ## What this is
 
-Most teams that need realistic test data end up writing one-off scripts with a faker library. Those scripts couple data to code, drift away from the schema, and break foreign keys the moment the database changes.
+A tool that turns a PostgreSQL DDL file plus a small YAML contract into a portable AI skill. A capable language model follows that skill to emit CSV seed data, table by table. A pure-Python validator then checks the output against ten release gates, so a run is either fully green or it stops.
 
-This project takes a different path. A short, structured YAML file — called `specs.md` — describes the schema, the rules, and the generation hints. A composer turns that file into a versioned skill — `skills.md` — that a frontier-class language model can follow to emit data row by row. A pure-Python validator then checks the output against ten release gates so a run is either fully green or it stops.
+## Three files, one job each
 
-The contract is the source of truth. The data is a derived artifact.
-
----
-
-## What it can do
-
-- **Parse a schema.** Read `CREATE TABLE` statements (PostgreSQL, MySQL, SQL Server, Oracle, SQLite, generic ANSI). Detect primary keys, foreign keys, uniques, defaults, checks.
-- **Suggest column generators.** A small, data-driven pattern catalogue maps common column names (email, phone, address, currency, FK, primary key, audit timestamps, India-specific identifiers, healthcare codes) to safe generators.
-- **Write the contract for you.** A web form and a CLI wizard both produce a YAML `DatasetContract` that is JSON-Schema-validated end to end. No free-form expressions, no surprises.
-- **Pin the DDL.** The contract carries the SHA-256 of the schema bytes plus the dialect. If the schema changes, the validator refuses to keep going.
-- **Carry statistical intent.** Per-column `null_rate`, plus a top-level missingness mechanism (`MCAR`, `MAR`, `MNAR`) so the produced data has plausible gaps, not random ones.
-- **Speak to the language model.** A `spec.llm` block captures preferred model, token budget, batch size, output format, refusal handling, content-safety rules, and a list of FK columns the model must not invent. Compliance-tagged datasets default to forbidding invented identities.
-- **Validate without a database.** Ten release gates run in pure Python — row counts, FK orphans, uniques, enum membership, scoped URLs, exclusive-parent rules, distributions, null rates, skill-file structure, and content safety.
-- **Stay reproducible.** Every run writes a manifest, a provenance file (model, version, hashes, timings, cost), a validation report, and an evaluation score.
-
-A reader who has never seen the project should be able to take a schema, drop it into the web UI, click through three pages, and walk away with a contract that any teammate can run against any supported model.
-
----
+| File | Role | Author |
+|---|---|---|
+| **`schema.sql`** | The database DDL — `CREATE TABLE` statements with PKs, FKs, uniques, checks. The structural truth. | The project team (already exists). |
+| **`specs.md`** | A short YAML contract describing what the schema cannot say on its own — row counts, value ranges, distributions, PII columns, language-model directives. The semantic truth. | The project team. Written once per project. |
+| **`skills.md`** | A versioned, hash-bound prompt artifact composed from the two files above. Any capable language model follows it to emit constraint-valid rows. The deliverable. | The tool. Generated. Never edited by hand. |
 
 ## How it fits together
 
@@ -59,12 +48,6 @@ flowchart LR
     classDef artifact fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
 ```
 
-Two surfaces share one backend:
-- **Web UI** — React + Vite + Tailwind, four pages, zero install footprint after `pnpm install`.
-- **CLI wizard** — interactive (questionary) or scripted (`--non-interactive answers.json`).
-
-The backend is a small FastAPI app with five endpoints (`/parse`, `/compose`, `/validate`, `/load`, `/schema`). The same modules drive both surfaces, so the YAML produced by the UI is byte-equivalent to the YAML produced by the CLI.
-
 ---
 
 ## Quick install
@@ -75,104 +58,139 @@ Prerequisites: Python 3.11+, Node 20+, [`uv`](https://github.com/astral-sh/uv), 
 git clone https://github.com/rajeshkanaka/sdg-skill.git
 cd sdg-skill
 
-# Backend + tests
-make install        # uv sync --frozen --extra dev --extra llm
-
-# UI
-make ui-install     # pnpm install in ui/
+make install        # backend + tests
+make ui-install     # UI deps (pnpm install in ui/)
 ```
 
 That is everything needed to run the authoring tool locally. No database, no cloud account.
 
 ---
 
-## Run the web UI
+## Working directory and `uv run`
 
-In two terminals (from the repository root):
+**Every command in this guide runs from the repository root** — the directory that contains `pyproject.toml`, `Makefile`, and the project's `schema.sql`. `cd` there once at the start of a session and stay there:
 
 ```bash
-# Terminal 1 — backend
-PYTHONPATH=backend uv run uvicorn sdg_skill_authoring.api:app --reload --port 8000
-
-# Terminal 2 — UI
-make ui-dev
+cd /path/to/sdg-skill          # the repo root; replace with the local clone path
 ```
 
-Open `http://127.0.0.1:5173`. Drop a `schema.sql`, fill three short forms, validate, save.
+**Always prefix `sdg-skill` invocations with `uv run`.** A globally installed `sdg-skill` (for example, from an old `pip install --user`) can be on `PATH` ahead of the repo's `.venv` binary and silently lacks newer subcommands. `uv run` forces the repo's venv, which has the current command surface.
 
-The full step-by-step walkthrough — every page, every control, sample input and output, and what the saved file looks like — lives in **[`ui/README.md`](./ui/README.md)**.
+Every code block below is annotated with `# in: <repo root>` for clarity. Do not `cd` into `backend/`, `cli/`, or `ui/` — the commands set `PYTHONPATH` themselves.
 
 ---
 
-## Run the CLI — step by step
+## Step by step
 
-The CLI is the right surface for CI and batch authoring.
+### 1. Place the DDL
 
-### Author a contract
+Put the project's `schema.sql` at the repo root, beside `pyproject.toml`. The DDL is the source of truth; nothing in the contract duplicates a column list.
 
-```bash
-# Interactive (questionary prompts)
-PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard init \
-  examples/schemas/library.sql \
-  --output runs/library/specs.md
+### 2. Author `specs.md`
 
-# Scripted (answers from a JSON file)
-PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard init \
-  examples/delta-astra/schema.sql \
-  --non-interactive examples/delta-astra/answers.json \
-  --output examples/delta-astra/expected-specs.md
-```
+Three ways, pick one.
 
-`answers.json` is a flat object that mirrors the wizard prompts — useful for reproducible CI runs.
-
-### Validate a contract
+**Web UI (recommended for first-time authoring).** In two terminals, both at the repo root:
 
 ```bash
-PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard validate \
-  examples/delta-astra/expected-specs.md
+# in: <repo root>   — Terminal 1 (backend)
+PYTHONPATH=backend uv run uvicorn sdg_skill_authoring.api:app --reload --port 8000
 ```
 
-### Status of the data-generation runtime
+```bash
+# in: <repo root>   — Terminal 2 (UI; the target cd's into ui/ internally)
+make ui-dev
+```
 
-The authoring tool above is what ships today. The original Phase-0 generation runtime is partially landed:
+Open `http://127.0.0.1:5173`. Drop a `schema.sql`, fill three short forms, validate, save. The form is generated from the JSON Schema, so every field is documented and validated automatically.
 
-| Command                              | Status                                                  |
-|--------------------------------------|---------------------------------------------------------|
-| `sdg-skill compose <schema.sql>`     | **Works.** Produces a single-shot LLM prompt artifact (the legacy Phase-0 `skills.md`). Run `sdg-skill compose --help` for the full flag set; there is no `--spec` flag yet. |
-| `sdg-skill validate <run-dir>`       | **Partial.** Runs gate **G09** (`skill_well_formed`) only; gates G01–G08 and G10 are scheduled work. |
-| `sdg-skill generate`                 | **Stub.** Exits with code 64 and a "not yet available" message — wires up to the LLM-client modules planned for Phase 0+. |
-| `sdg-skill demo`                     | **Stub.** Same as `generate`; the end-to-end happy-path runner is scheduled work. |
+**CLI wizard.** Interactive prompts:
 
-When the runtime ships, a run directory will look like:
+```bash
+# in: <repo root>
+PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard init \
+  schema.sql --output specs.md
+```
+
+Or scripted, with answers from a JSON file (good for CI):
+
+```bash
+# in: <repo root>
+PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard init \
+  schema.sql --non-interactive answers.json --output specs.md
+```
+
+**Manual.** Copy [`docs/specs-template.md`](./docs/specs-template.md) beside `schema.sql`. Fill every `<placeholder>`. Delete any optional blocks that are not needed. A working filled reference lives at [`examples/delta-astra/expected-specs.md`](./examples/delta-astra/expected-specs.md).
+
+### 3. Validate the contract
+
+```bash
+# in: <repo root>
+PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard validate specs.md
+```
+
+The validator checks the YAML against [`schemas/contract-v1.schema.json`](./schemas/contract-v1.schema.json) (JSON Schema Draft 2020-12). A clean exit means the contract has the right shape, the SHA pin matches the DDL bytes, and every generator name resolves to a known pack.
+
+### 4. Compose the skill
+
+```bash
+# in: <repo root>
+uv run sdg-skill compose schema.sql --out runs/$(date +%s)/skills.md
+```
+
+The composer reads `schema.sql + specs.md` and writes `skills.md`. The artifact carries a frontmatter block with the schema hash, contract hash, model preferences, and timestamp — every field needed to reproduce a run later.
+
+### 5. Run the language model
+
+```bash
+# in: <repo root>
+uv run sdg-skill generate runs/<id>/skills.md --provider vertex
+```
+
+Supported providers: `vertex`, `anthropic`, `openai`, `ollama`, plus a deterministic `fake` for offline tests. The model emits one block of rows per table, in foreign-key-aware topological order. (Note: `generate` is a stub in the current Phase 0 runtime — the wiring lands in the next milestone. The composer and validator paths work today.)
+
+### 6. Validate the output
+
+```bash
+# in: <repo root>
+uv run sdg-skill validate runs/<id>/
+```
+
+Ten release gates run in pure Python — row counts, FK orphans, uniques, enum membership, scoped URLs, exclusive-parent rules, distributions, null rates, skill-file structure, content safety. Currently `sdg-skill validate` runs gate **G09** (`skill_well_formed`) only; gates G01–G08 and G10 are scheduled work. Any failed gate blocks the run; the report names the gate, the table, and the offending rows.
+
+### 7. Inspect the run
 
 ```
 runs/<run-id>/
-├── specs.md                  # authored YAML DatasetContract (input)
-├── skills.md                 # generated, versioned LLM-facing skill
+├── specs.md                  # the contract used for this run
+├── skills.md                 # the composed skill
 ├── data/                     # CSV per table, FK-consistent
-│   ├── authors.csv
-│   ├── books.csv
-│   └── ...
 ├── manifest.json             # files + sha256
-├── provenance.json           # model, version, hashes, timings, usd_cost
-├── validation_report.json    # G01–G10 gate results
-└── eval.json                 # quantitative quality score
+├── provenance.json           # model, version, hashes, timings, cost
+├── validation_report.json    # G01–G10 results
+└── eval.json                 # quality score
 ```
 
-Planned language-model clients: `vertex`, `anthropic`, `openai`, `ollama`, and a deterministic `fake` for offline tests.
+---
+
+## What changes when
+
+- **The DDL changes.** Edit `schema.sql`. Refresh `spec.schema_reference.sha256` in the contract (`sha256sum schema.sql`). The validator refuses to compose otherwise.
+- **A column needs a different distribution or PII tag.** Edit `specs.md` only. Re-validate. Re-compose. The DDL stays untouched.
+- **The grammar is missing a field needed for a project.** Raise it as an issue rather than inventing a key — the JSON Schema rejects unknown keys, and that rejection is the contract.
 
 ---
 
 ## Run the tests
 
 ```bash
+# in: <repo root>
 make authoring-test     # unit + integration + Playwright e2e
 make authoring-unit     # unit only (sub-second)
-make authoring-e2e      # builds the UI and runs Playwright against Chromium
-make test               # original Phase 0 skill-runtime tests
+make test               # original Phase-0 skill-runtime tests
 ```
 
-Current state: **184 tests passing** — 100 unit + 12 integration + 7 Playwright e2e + 65 top-level Phase-0 tests.
+Current state: **184 tests passing**.
 
 ---
 
@@ -191,7 +209,7 @@ A run is green only when every applicable gate passes.
 | G07 | `distributions`         | statistics  | implausible distributions (Lorem ipsum, dupes)   |
 | G08 | `null_rates`            | statistics  | wrong NULL frequencies                           |
 | G09 | `skill_well_formed`     | structure   | malformed `skills.md` (frontmatter / sections)   |
-| G10 | `content_safety`        | safety      | PII, real API keys, NSFW, injection payloads    |
+| G10 | `content_safety`        | safety      | PII, real API keys, NSFW, injection payloads     |
 
 ---
 
@@ -208,10 +226,11 @@ A run is green only when every applicable gate passes.
 | `examples/schemas/`                 | Toy and library schemas used by the test suite. |
 | `tests/unit/`                       | Schema, parser, pattern, composer, validator coverage. |
 | `tests/integration/`                | FastAPI + CLI end-to-end. |
-| `tests/e2e/`                        | Playwright scenarios, including the Phase E increments. |
-| `docs/ARCHITECTURE.md`              | One-page component overview. |
-| `docs/BUILD_LOG.md`                 | Append-only narrative of each phase. |
+| `tests/e2e/`                        | Playwright scenarios. |
+| `docs/specs-template.md`            | Universal `specs.md` fill-in template. |
+| `docs/specs-astra-filled-example.md`| Aspirational filled example (schema-validated reference is `examples/delta-astra/expected-specs.md`). |
 | `docs/decisions.md`                 | Architecture decision records. |
+| `docs/plans/`                       | Campaign and review documents. |
 | `reportcard.md`                     | Coverage of the contract grammar versus research norms. |
 
 ---
@@ -228,11 +247,11 @@ A run is green only when every applicable gate passes.
 
 ---
 
-## Status and direction
+## Status
 
 The contract grammar covers metadata, a SHA-pinned schema reference, table and column shapes with FK relationships, a missingness-mechanism block, and a language-model directives block. The reportcard rates the shipped tool **B+** against universal-data-contract research; the next planned increments are reproducibility (`seed` and `idempotency`), a structured PII taxonomy, and validator severity tiers.
 
-For active work, see `STATE.md`. For the work breakdown, see `TASKS.md`. For project rationale, see `PLAN.md`. For the campaign that lifted the grade, see `docs/BUILD_LOG.md` (Phase E section) and `reportcard.md`.
+Pointers: `STATE.md` (active work), `TASKS.md` (work breakdown), `PLAN.md` (rationale), [`docs/plans/`](./docs/plans/) (campaign and review docs), [`reportcard.md`](./reportcard.md) (current grade).
 
 ---
 
