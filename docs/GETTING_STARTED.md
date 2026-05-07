@@ -23,23 +23,39 @@ schema.sql + specs.md  ─►  Composer  ─►  skills.md  ─►  LLM  ─► 
 
 ---
 
+## Working directory and `uv run`
+
+**Every command in this guide runs from the repository root** — the directory that contains `pyproject.toml`, `Makefile`, and the project's `schema.sql`. `cd` there once at the start of a session and stay there:
+
+```bash
+cd /path/to/sdg-skill          # the repo root; replace with the local clone path
+```
+
+**Always prefix `sdg-skill` invocations with `uv run`.** A globally installed `sdg-skill` (for example, from an old `pip install --user`) can be on `PATH` ahead of the repo's `.venv` binary and silently lacks newer subcommands. `uv run` forces the repo's venv, which has the current command surface.
+
+Every code block below is annotated with `# in: <repo root>` for clarity. Do not `cd` into `backend/`, `cli/`, or `ui/` — the commands set `PYTHONPATH` themselves.
+
+---
+
 ## Step by step
 
 ### 1. Place the DDL
 
-Put the project's `schema.sql` at the project root. The DDL is the source of truth; nothing in the contract duplicates a column list.
+Put the project's `schema.sql` at the repo root, beside `pyproject.toml`. The DDL is the source of truth; nothing in the contract duplicates a column list.
 
 ### 2. Author `specs.md`
 
-Three ways, pick one:
+Three ways, pick one.
 
-**Web UI (recommended for first-time authoring).** In two terminals from the repository root:
+**Web UI (recommended for first-time authoring).** In two terminals, both at the repo root:
 
 ```bash
-# Terminal 1 — backend
+# in: <repo root>   — Terminal 1 (backend)
 PYTHONPATH=backend uv run uvicorn sdg_skill_authoring.api:app --reload --port 8000
+```
 
-# Terminal 2 — UI
+```bash
+# in: <repo root>   — Terminal 2 (UI; the target cd's into ui/ internally)
 make ui-dev
 ```
 
@@ -48,6 +64,7 @@ Open `http://127.0.0.1:5173`. Drop a `schema.sql`, fill three short forms, valid
 **CLI wizard.** Interactive prompts:
 
 ```bash
+# in: <repo root>
 PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard init \
   schema.sql --output specs.md
 ```
@@ -55,6 +72,7 @@ PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard init \
 Or scripted, with answers from a JSON file (good for CI):
 
 ```bash
+# in: <repo root>
 PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard init \
   schema.sql --non-interactive answers.json --output specs.md
 ```
@@ -64,6 +82,7 @@ PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard init \
 ### 3. Validate the contract
 
 ```bash
+# in: <repo root>
 PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard validate specs.md
 ```
 
@@ -71,9 +90,8 @@ The validator checks the YAML against [`schemas/contract-v1.schema.json`](../sch
 
 ### 4. Compose the skill
 
-Run from the repo root. Prefix every `sdg-skill` invocation with `uv run` so the project's venv is used (a globally installed `sdg-skill` may be stale and missing subcommands).
-
 ```bash
+# in: <repo root>
 uv run sdg-skill compose schema.sql --out runs/$(date +%s)/skills.md
 ```
 
@@ -82,6 +100,7 @@ The composer reads `schema.sql + specs.md` and writes `skills.md`. The artifact 
 ### 5. Run the language model
 
 ```bash
+# in: <repo root>
 uv run sdg-skill generate runs/<id>/skills.md --provider vertex
 ```
 
@@ -90,10 +109,11 @@ Supported providers: `vertex`, `anthropic`, `openai`, `ollama`, plus a determini
 ### 6. Validate the output
 
 ```bash
+# in: <repo root>
 uv run sdg-skill validate runs/<id>/
 ```
 
-Ten release gates run in pure Python — row counts, FK orphans, uniques, enum membership, scoped URLs, exclusive-parent rules, distributions, null rates, skill-file structure, content safety. Any failed gate blocks the run; the report names the gate, the table, and the offending rows.
+Ten release gates run in pure Python — row counts, FK orphans, uniques, enum membership, scoped URLs, exclusive-parent rules, distributions, null rates, skill-file structure, content safety. Currently `sdg-skill validate` runs gate **G09** (`skill_well_formed`) only; gates G01–G08 and G10 are scheduled work. Any failed gate blocks the run; the report names the gate, the table, and the offending rows.
 
 ### 7. Inspect the run
 
