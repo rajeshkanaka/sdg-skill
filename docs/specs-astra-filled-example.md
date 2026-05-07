@@ -2,13 +2,15 @@
 
 > **Project:** Delta Astra — Construction Management Platform (drone aerial surveying)
 > **Schema:** PostgreSQL DDL v8 (16 tables, Firebase Auth + Firebase Storage)
-> **Contract revision:** 2026-04-29 · **Schema version:** `sdg-skill.io/v1`
+> **Contract revision:** 2026-05-07 · **Schema version:** `sdg-skill.io/v1`
 
 ---
 
 ## What this file demonstrates
 
 This is the [`specs.md`](./specs-template.md) template, filled in for the Delta Astra schema. **The envelope is identical to the universal template.** Only the values differ. No keys are invented, no operators are added, no expression DSL is used. Every domain rule from the DDL — XOR check constraints, Firebase URL prefix, status-cancellation linkage, file type enums — is expressed inside the closed grammar.
+
+This example also demonstrates the v1 optional sections in real use: contract identity (`id` / `version` / `status`), a SHA-pinned `schema_reference`, per-column `pii:` tags on user names / emails / phone numbers / postcodes, `severity:` tiers on the XOR rules, an explicit `llm:` block listing the FK columns the LLM must take from the parent pool, and full relationship integrity (`cardinality`, `orphan_policy`, `on_delete`) on every `rows_per_parent` entry.
 
 ### How the schema's hard constraints map to the contract
 
@@ -36,6 +38,9 @@ This is the [`specs.md`](./specs-template.md) template, filled in for the Delta 
 
 apiVersion: sdg-skill.io/v1
 kind: DatasetContract
+id: 7e1c4a3b-9d52-4f8a-b2e6-1c9d3f5a8b4e
+version: 1.0.0
+status: active
 
 metadata:
   name: delta-astra-staging
@@ -54,7 +59,10 @@ requires:
   india: "^1.0.0"   # Indian names, phone numbers, PIN codes, city localities
 
 spec:
-  schema_ref: ./schema.sql
+  schema_reference:
+    path: ./schema.sql
+    sha256: d77a8b52b190048bc655db1d2f5ea0f0807cc7435f87263a5ed3d27981c72864
+    ddl_flavor: postgresql
 
   defaults:
     locale: en-IN
@@ -91,7 +99,9 @@ spec:
           pattern: '[A-Z][a-z]{4,8} (Constructions|Infrastructure|Builders) Pvt Ltd'
         strCity:        { generator: core.enum_ref, ref: indian_metros }
         strCountry:     { generator: core.enum_ref, values: [India] }
-        strPinCode:     { generator: india.pin_code }
+        strPinCode:
+          generator: india.pin_code
+          pii: { kind: address, policy: synthesize }
         strCustStatus:
           generator: core.enum_ref
           values: [Active, Inactive]
@@ -104,10 +114,19 @@ spec:
         - { kind: cover_all_values, column: strUserStatus }
       columns:
         strFirebaseUid:  { generator: core.pattern, pattern: '[A-Za-z0-9]{28}' }
-        strFirstName:    { generator: india.first_name }
-        strLastName:     { generator: india.last_name }
-        strEmail:        { generator: core.pattern, pattern: '[a-z]+\.[a-z]+@(deltaastra|construct-co)\.in' }
-        strPhone:        { generator: india.phone_number }
+        strFirstName:
+          generator: india.first_name
+          pii: { kind: name, policy: synthesize }
+        strLastName:
+          generator: india.last_name
+          pii: { kind: name, policy: synthesize }
+        strEmail:
+          generator: core.pattern
+          pattern: '[a-z]+\.[a-z]+@(deltaastra|construct-co)\.in'
+          pii: { kind: email, policy: synthesize }
+        strPhone:
+          generator: india.phone_number
+          pii: { kind: phone, policy: synthesize }
         strUserStatus:
           generator: core.enum_ref
           values: [Pending, Active, Inactive]
@@ -135,7 +154,9 @@ spec:
           pattern: '[A-Z][a-z]{4,8} (Tower|Heights|Plaza|Park|Estate|Square|Residency)'
         strCity:        { generator: core.enum_ref, ref: indian_metros }
         strCountry:     { generator: core.enum_ref, values: [India] }
-        strPinCode:     { generator: india.pin_code }
+        strPinCode:
+          generator: india.pin_code
+          pii: { kind: address, policy: synthesize }
         strStatus:
           generator: core.enum_ref
           values: [Active, Inactive]
@@ -229,11 +250,13 @@ spec:
           generator: core.pattern
           pattern: '(Crack|Damage|Beam|Column|Slab|Rebar|Defect) [A-Z][0-9]{1,2}'
       cross_column_rules:
-        # Enforces CHECK chk_annotation_parent
+        # Enforces CHECK chk_annotation_parent — XOR violation corrupts the dataset, so block immediately.
         - when: { column: iFKOrthomosaicImageId, populated: true }
           then: { column: iFKThreeDModelId, is_null: true }
+          severity: block
         - when: { column: iFKThreeDModelId, populated: true }
           then: { column: iFKOrthomosaicImageId, is_null: true }
+          severity: block
 
     # ── Comments on annotations ──
     tblComments:
@@ -259,18 +282,20 @@ spec:
           generator: core.json
           shape: 'array of [x,y,z] coordinate triples; minimum 2 points, maximum 50'
       cross_column_rules:
-        # Type-unit consistency
+        # Type-unit consistency — default severity (error) is fine; bad pairs fail the run.
         - when: { column: strType, eq: Distance }
           then: { column: strUnit, eq: "m" }
         - when: { column: strType, eq: Area }
           then: { column: strUnit, eq: "m²" }
         - when: { column: strType, eq: Volume }
           then: { column: strUnit, eq: "m³" }
-        # XOR parent (same pattern as tblAnnotations)
+        # XOR parent (same pattern as tblAnnotations) — block on violation.
         - when: { column: iFKOrthomosaicImageId, populated: true }
           then: { column: iFKThreeDModelId, is_null: true }
+          severity: block
         - when: { column: iFKThreeDModelId, populated: true }
           then: { column: iFKOrthomosaicImageId, is_null: true }
+          severity: block
 
     # ── PDF inspection reports (typically 2 per project) ──
     tblReports:
@@ -309,35 +334,135 @@ spec:
           values: [drone_flight, project, annotation, report, user_avatar]
 
   # ─── Cross-table cardinalities ───
+  # Cardinality / orphan_policy / on_delete reflect the FK constraints in schema.sql.
   relationships:
-    - { kind: rows_per_parent, child: tblUserMaster,          parent: tblCustOrganizations,  mean: 6.0,  distribution: poisson }
-    - { kind: rows_per_parent, child: tblProjects,            parent: tblCustOrganizations,  mean: 2.4,  distribution: poisson }
-    - { kind: rows_per_parent, child: tblDroneFlightRequests, parent: tblProjects,           mean: 5.0,  distribution: poisson }
-    - { kind: rows_per_parent, child: tblDroneFlights,        parent: tblDroneFlightRequests, mean: 0.85, distribution: bernoulli }   # ~15% never flown
-    - { kind: rows_per_parent, child: tblOrthomosaicImages,   parent: tblDroneFlights,       mean: 2.0,  distribution: poisson }
-    - { kind: rows_per_parent, child: tblThreeDModels,        parent: tblDroneFlights,       mean: 1.0,  distribution: bernoulli }
-    - { kind: rows_per_parent, child: tblComments,            parent: tblAnnotations,        mean: 2.0,  distribution: poisson }
-    - { kind: rows_per_parent, child: tblReports,             parent: tblProjects,           mean: 2.0,  distribution: poisson }
+
+    # tblUserMaster.iFKCustOrganizationId is nullable (ON DELETE SET NULL),
+    # so a few users may exist without an org — model that with allow_n_percent.
+    - kind: rows_per_parent
+      child:  tblUserMaster
+      parent: tblCustOrganizations
+      mean:   6.0
+      distribution: poisson
+      cardinality: 1:N
+      orphan_policy: allow_n_percent
+      orphan_rate: 0.05
+      on_delete: set_null
+
+    - kind: rows_per_parent
+      child:  tblProjects
+      parent: tblCustOrganizations
+      mean:   2.4
+      distribution: poisson
+      cardinality: 1:N
+      orphan_policy: forbid
+      on_delete: cascade
+
+    - kind: rows_per_parent
+      child:  tblDroneFlightRequests
+      parent: tblProjects
+      mean:   5.0
+      distribution: poisson
+      cardinality: 1:N
+      orphan_policy: forbid
+      on_delete: cascade
+
+    # tblDroneFlights.iFKDroneFlightRequestId is UNIQUE → cardinality is 1:1
+    # (every flight maps to exactly one request; ~15% of requests never flown).
+    - kind: rows_per_parent
+      child:  tblDroneFlights
+      parent: tblDroneFlightRequests
+      mean:   0.85
+      distribution: bernoulli
+      cardinality: 1:1
+      orphan_policy: forbid
+      on_delete: cascade
+
+    - kind: rows_per_parent
+      child:  tblOrthomosaicImages
+      parent: tblDroneFlights
+      mean:   2.0
+      distribution: poisson
+      cardinality: 1:N
+      orphan_policy: forbid
+      on_delete: cascade
+
+    - kind: rows_per_parent
+      child:  tblThreeDModels
+      parent: tblDroneFlights
+      mean:   1.0
+      distribution: bernoulli
+      cardinality: 1:N
+      orphan_policy: forbid
+      on_delete: cascade
+
+    - kind: rows_per_parent
+      child:  tblComments
+      parent: tblAnnotations
+      mean:   2.0
+      distribution: poisson
+      cardinality: 1:N
+      orphan_policy: forbid
+      on_delete: cascade
+
+    - kind: rows_per_parent
+      child:  tblReports
+      parent: tblProjects
+      mean:   2.0
+      distribution: poisson
+      cardinality: 1:N
+      orphan_policy: forbid
+      on_delete: cascade
 
   # ─── Dataset-level validators ───
   validators:
-    # Foreign-key integrity (the main FK chains)
-    - { kind: core.foreign_key, params: { fk: tblUserMaster.iFKCustOrganizationId,         ref: tblCustOrganizations.iPKCustOrganizationId } }
-    - { kind: core.foreign_key, params: { fk: tblProjects.iFKCustOrganizationId,           ref: tblCustOrganizations.iPKCustOrganizationId } }
-    - { kind: core.foreign_key, params: { fk: tblDroneFlights.iFKDroneFlightRequestId,     ref: tblDroneFlightRequests.iPKDroneFlightRequestId } }
-    # Composite uniqueness on user-role mappings
+    # Foreign-key integrity (the main FK chains) — block on violation; corrupt FKs poison every downstream join.
+    - { kind: core.foreign_key, params: { fk: tblUserMaster.iFKCustOrganizationId,         ref: tblCustOrganizations.iPKCustOrganizationId },         severity: block }
+    - { kind: core.foreign_key, params: { fk: tblProjects.iFKCustOrganizationId,           ref: tblCustOrganizations.iPKCustOrganizationId },         severity: block }
+    - { kind: core.foreign_key, params: { fk: tblDroneFlights.iFKDroneFlightRequestId,     ref: tblDroneFlightRequests.iPKDroneFlightRequestId },     severity: block }
+    # Composite uniqueness on user-role mappings — default severity (error) is fine.
     - { kind: core.unique_across, params: { columns: [tblUserRoles.iFKUserMasterId, tblUserRoles.iFKRoleMasterId] } }
-    # XOR parent constraints, dataset-level
-    - { kind: core.exactly_one_populated, params: { columns: [tblAnnotations.iFKOrthomosaicImageId, tblAnnotations.iFKThreeDModelId] } }
-    - { kind: core.exactly_one_populated, params: { columns: [tblMeasurements.iFKOrthomosaicImageId, tblMeasurements.iFKThreeDModelId] } }
+    # XOR parent constraints, dataset-level — block (data corruption).
+    - { kind: core.exactly_one_populated, params: { columns: [tblAnnotations.iFKOrthomosaicImageId, tblAnnotations.iFKThreeDModelId] },               severity: block }
+    - { kind: core.exactly_one_populated, params: { columns: [tblMeasurements.iFKOrthomosaicImageId, tblMeasurements.iFKThreeDModelId] },             severity: block }
 
-  # ─── Hard "do not invent" rules surfaced verbatim to the LLM ───
-  banned:
-    - "Real Indian names from celebrities, politicians, sportspeople, or any public figure"
-    - "Real PAN numbers, real Aadhaar numbers, real phone numbers from any breach"
-    - "Real construction company names (e.g., L&T, DLF, Godrej, Tata, Shapoorji Pallonji, Sobha)"
-    - "Real Firebase project IDs other than 'delta-astra'"
-    - "Coordinates pointing to real, identifiable construction sites"
+  # ─── Explicit LLM directives ───
+  llm:
+    output_format: jsonl
+    # FK columns: the LLM MUST take the value from the parent FK pool, not synthesize one.
+    do_not_invent:
+      - tblUserMaster.iFKCustOrganizationId
+      - tblProjects.iFKCustOrganizationId
+      - tblDroneFlightRequests.iFKProjectId
+      - tblDroneFlights.iFKProjectId
+      - tblDroneFlights.iFKDroneFlightRequestId
+      - tblOrthomosaicImages.iFKDroneFlightId
+      - tblOrthomosaicImages.iFKFileFormatMasterId
+      - tblThreeDModels.iFKDroneFlightId
+      - tblThreeDModels.iFKFileFormatMasterId
+      - tblComments.iFKAnnotationId
+      - tblReports.iFKProjectId
+      - tblFileMetadata.iFKUploadedBy
+      - tblAnnotations.iFKOrthomosaicImageId
+      - tblAnnotations.iFKThreeDModelId
+      - tblMeasurements.iFKOrthomosaicImageId
+      - tblMeasurements.iFKThreeDModelId
+    # Status-enum columns: the LLM MUST pick from the declared `values:` / `ref:`, never invent a new label.
+    must_use_provided_values:
+      - tblCustOrganizations.strCustStatus
+      - tblUserMaster.strUserStatus
+      - tblProjects.strStatus
+      - tblDroneFlightRequests.strStatus
+      - tblMeasurements.strType
+      - tblFileMetadata.strFileType
+    prompt_hints:
+      realism_target: high
+      avoid_phrases:
+        - "Real Indian names from celebrities, politicians, sportspeople, or any public figure"
+        - "Real PAN numbers, real Aadhaar numbers, real phone numbers from any breach"
+        - "Real construction company names (e.g., L&T, DLF, Godrej, Tata, Shapoorji Pallonji, Sobha)"
+        - "Real Firebase project IDs other than 'delta-astra'"
+        - "Coordinates pointing to real, identifiable construction sites"
 ```
 
 ---
@@ -348,8 +473,8 @@ spec:
 
 **2. The Firebase URL constraint is a regex, but it lives in the grammar.** `core.pattern` accepts a regex; the DDL's `LIKE 'https://firebasestorage.googleapis.com/%'` becomes a precise pattern that bounds bucket name, path shape, file id length, and extension. The LLM cannot drift outside it.
 
-**3. No `construction.*` pack exists — and the demo still works.** This contract uses only `core.*` and `india.*`. Domain truth (file extensions, Indian metros, project naming patterns) is **inlined** into `reference_data` and `pattern:` directly. When we have ten construction projects in production, we promote these into a `construction.*` pack and the contracts shrink. **Same grammar, same envelope — pack adoption is an optimization, not a prerequisite.**
+**3. No `construction.*` pack exists — yet the demo still works.** This contract uses only `core.*` and `india.*`. Domain truth (file extensions, Indian metros, project naming patterns) is **inlined** into `reference_data` and `pattern:` directly. Once ten construction projects exist in production, these can be promoted into a `construction.*` pack and contracts shrink. **Same grammar, same envelope — pack adoption is an optimization, not a prerequisite.**
 
 ---
 
-*End of Delta Astra `specs.md` example. Companion universal template: [`specs.md`](./specs-template.md).*
+*End of Delta Astra `specs.md` example (revision 2026-05-07). Companion universal template: [`specs.md`](./specs-template.md).*
