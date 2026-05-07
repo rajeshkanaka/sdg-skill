@@ -56,6 +56,7 @@ export function ConfigureModal() {
                 <th className="px-4 py-2 font-medium">Type</th>
                 <th className="px-4 py-2 font-medium">Generator</th>
                 <th className="px-4 py-2 font-medium text-center">PII</th>
+                <th className="px-4 py-2 font-medium">Null rate</th>
                 <th className="px-4 py-2 font-medium">Note</th>
               </tr>
             </thead>
@@ -116,6 +117,42 @@ export function ConfigureModal() {
                         }
                         className="size-4 accent-accent-500"
                       />
+                    </td>
+                    <td className="px-4 py-2">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="range"
+                          min={0}
+                          max={1}
+                          step={0.01}
+                          value={cc?.null_rate ?? 0}
+                          data-testid={`null-rate-${tableName}-${c.column}`}
+                          aria-label={`null rate for ${tableName}.${c.column}`}
+                          onChange={(e) =>
+                            setColumnChoice(tableName, c.column, {
+                              null_rate: Number(e.target.value),
+                            })
+                          }
+                          className="w-24 accent-accent-500"
+                        />
+                        <span className="font-mono text-xs text-ink-400 w-10 text-right">
+                          {(cc?.null_rate ?? 0).toFixed(2)}
+                        </span>
+                        {(cc?.null_rate ?? 0) > 0 && (
+                          <button
+                            type="button"
+                            className="text-xs text-ink-400 underline"
+                            onClick={() =>
+                              setColumnChoice(tableName, c.column, {
+                                null_rate: null,
+                              })
+                            }
+                            aria-label={`clear null rate for ${c.column}`}
+                          >
+                            clear
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-2">
                       {c.fk_target ? (

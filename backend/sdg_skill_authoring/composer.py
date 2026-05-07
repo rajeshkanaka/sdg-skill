@@ -174,6 +174,9 @@ def _build_spec(ctx: _ComposeContext) -> CommentedMap:
     spec = CommentedMap()
     spec["schema_reference"] = _build_schema_reference(ctx)
     spec["defaults"] = _build_defaults(ctx)
+    null_policy = _build_null_policy(ctx)
+    if null_policy is not None:
+        spec["null_policy"] = null_policy
     spec["tables"] = _build_tables(ctx)
     rels = _build_relationships(ctx)
     if rels:
@@ -181,6 +184,43 @@ def _build_spec(ctx: _ComposeContext) -> CommentedMap:
     if ctx.form.banned:
         spec["banned"] = CommentedSeq(ctx.form.banned)
     return spec
+
+
+def _build_null_policy(ctx: _ComposeContext) -> CommentedMap | None:
+    """Emit `spec.null_policy` when the user has set a default mechanism, a
+    default rate, or any per-column null_rate. Returns None when nothing is
+    set so the YAML stays minimal.
+
+    Research §C, Rubin 1976: stating MCAR/MAR/MNAR alongside the rate is the
+    single most-overlooked statistical control.
+    """
+    per_column = []
+    for tc in ctx.form.tables:
+        for cc in tc.columns:
+            if cc.null_rate is None:
+                continue
+            entry = CommentedMap()
+            entry["table"] = tc.name
+            entry["column"] = cc.name
+            entry["rate"] = float(cc.null_rate)
+            per_column.append(entry)
+
+    has_default = (
+        ctx.form.null_policy_default is not None
+        or ctx.form.null_policy_mechanism is not None
+    )
+    if not has_default and not per_column:
+        return None
+
+    np = CommentedMap()
+    if ctx.form.null_policy_default is not None:
+        np["default_null_rate"] = float(ctx.form.null_policy_default)
+    if ctx.form.null_policy_mechanism is not None:
+        np["mechanism"] = ctx.form.null_policy_mechanism
+    if per_column:
+        seq = CommentedSeq(per_column)
+        np["per_column"] = seq
+    return np
 
 
 def _build_schema_reference(ctx: _ComposeContext) -> CommentedMap:
@@ -249,9 +289,13 @@ def _build_column(
         col["null_rate"] = float(choice.null_rate)
     if choice and choice.pii:
         col["pii"] = CommentedMap({"is_pii": True, "policy": "synthetic"})
-    if not col:
-        # No user input and no FK: leave a hint for the LLM.
+    if "generator" not in col:
+        # Either no user input at all, or user set fields (null_rate, pii) but
+        # no generator — schema requires `generator`, so leave a safe fallback.
         col["generator"] = "core.lorem_short"
+    # Move generator to the top so the YAML reads naturally.
+    if list(col.keys())[0] != "generator":
+        col.move_to_end("generator", last=False)
     return col
 
 
@@ -371,6 +415,37 @@ def form_from_yaml(text: str, parsed: ParsedSchema | None = None) -> FormState:
 
     sha256 = ref_sha256 or (parsed.sha256 if parsed else "")
     flavor = ref_flavor or (parsed.ddl_flavor if parsed else "postgresql")
+
+    # Read null_policy block back onto FormState + each ColumnChoice.
+    null_policy = spec.get("null_policy") or {}
+    np_default = (
+        null_policy.get("default_null_rate") if isinstance(null_policy, dict) else None
+    )
+    np_mech = null_policy.get("mechanism") if isinstance(null_policy, dict) else None
+    per_column = (
+        null_policy.get("per_column") if isinstance(null_policy, dict) else None
+    ) or []
+    if isinstance(per_column, list):
+        # Build a lookup so we can stamp null_rate back onto the matching column.
+        index: dict[tuple[str, str], float] = {}
+        for entry in per_column:
+            if not isinstance(entry, dict):
+                continue
+            t = entry.get("table")
+            c = entry.get("column")
+            r = entry.get("rate")
+            if (
+                isinstance(t, str)
+                and isinstance(c, str)
+                and isinstance(r, (int, float))
+            ):
+                index[(t, c)] = float(r)
+        for tc in tables:
+            for cc in tc.columns:
+                key = (tc.name, cc.name)
+                if key in index and cc.null_rate is None:
+                    cc.null_rate = index[key]
+
     return FormState(
         name=str(metadata.get("name", "untitled")),
         description=str(metadata.get("description", "")),
@@ -382,6 +457,8 @@ def form_from_yaml(text: str, parsed: ParsedSchema | None = None) -> FormState:
         ddl_flavor=flavor,
         schema_pinned_at=str(pinned_at) if pinned_at else None,
         schema_ddl_version=str(ddl_version) if ddl_version else None,
+        null_policy_default=float(np_default) if np_default is not None else None,
+        null_policy_mechanism=np_mech if np_mech in {"MCAR", "MAR", "MNAR"} else None,
         requires={k: str(v) for k, v in dict(requires).items()},
         tables=tables,
         banned=list(spec.get("banned") or []),

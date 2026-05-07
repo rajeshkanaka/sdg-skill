@@ -76,11 +76,36 @@
         "schema_ref":       { "type": "string", "description": "Legacy alias for spec.schema_reference.path. Accepted for backward compat; new files emit schema_reference." },
         "schema_reference": { "$ref": "#/$defs/SchemaReference" },
         "defaults":         { "$ref": "#/$defs/Defaults" },
+        "null_policy":      { "$ref": "#/$defs/NullPolicy" },
         "reference_data":   { "$ref": "#/$defs/ReferenceData" },
         "tables":           { "$ref": "#/$defs/Tables" },
         "relationships":    { "type": "array", "items": { "$ref": "#/$defs/Relationship" } },
         "validators":       { "type": "array", "items": { "$ref": "#/$defs/Validator" } },
         "banned":           { "type": "array", "items": { "type": "string" }, "description": "Hard 'do not invent' English bullets surfaced verbatim to the LLM." }
+      }
+    },
+
+    "NullPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Research §C: missingness mechanism (Rubin 1976) is the most-overlooked statistical control. MCAR=missing-completely-at-random, MAR=missing-at-random (depends on observed columns), MNAR=missing-not-at-random (depends on the unseen value itself).",
+      "properties": {
+        "default_null_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "mechanism":         { "enum": ["MCAR", "MAR", "MNAR"] },
+        "per_column": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["table", "column", "rate"],
+            "properties": {
+              "table":     { "type": "string" },
+              "column":    { "type": "string" },
+              "rate":      { "type": "number", "minimum": 0, "maximum": 1 },
+              "mechanism": { "enum": ["MCAR", "MAR", "MNAR"] }
+            }
+          }
+        }
       }
     },
 

@@ -117,6 +117,9 @@ class TableChoice(BaseModel):
     enabled: bool = True
 
 
+NullMechanism = Literal["MCAR", "MAR", "MNAR"]
+
+
 class FormState(BaseModel):
     """Whole-form snapshot from the UI / wizard. Composer turns this into YAML."""
 
@@ -130,6 +133,8 @@ class FormState(BaseModel):
     ddl_flavor: DDLFlavor = "postgresql"
     schema_pinned_at: str | None = None
     schema_ddl_version: str | None = None
+    null_policy_default: float | None = None
+    null_policy_mechanism: NullMechanism | None = None
     requires: dict[str, str] = Field(default_factory=lambda: {"india": "^1.0.0"})
     tables: list[TableChoice] = Field(default_factory=list)
     banned: list[str] = Field(default_factory=list)

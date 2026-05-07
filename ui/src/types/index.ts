@@ -11,6 +11,8 @@ export type DDLFlavor =
 
 export type Compliance = "none" | "pii" | "pci" | "hipaa";
 
+export type NullMechanism = "MCAR" | "MAR" | "MNAR";
+
 export interface Suggestion {
   generator: string;
   pii: boolean;
@@ -65,6 +67,10 @@ export interface FormState {
   schema_path: string;
   schema_sha256: string;
   ddl_flavor: DDLFlavor;
+  schema_pinned_at?: string | null;
+  schema_ddl_version?: string | null;
+  null_policy_default?: number | null;
+  null_policy_mechanism?: NullMechanism | null;
   requires: Record<string, string>;
   tables: TableChoice[];
   banned: string[];

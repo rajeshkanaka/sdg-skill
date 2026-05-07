@@ -1,6 +1,9 @@
 import { useApp } from "../store";
 import { YamlPreview } from "../components/YamlPreview";
 import { ConfigureModal } from "./ConfigureModal";
+import type { NullMechanism } from "../types";
+
+const NULL_MECHANISMS: NullMechanism[] = ["MCAR", "MAR", "MNAR"];
 
 export function TablesPage() {
   const parsed = useApp((s) => s.parsed);
@@ -8,6 +11,9 @@ export function TablesPage() {
   const setTableChoice = useApp((s) => s.setTableChoice);
   const setPage = useApp((s) => s.setPage);
   const setConfigureModalTable = useApp((s) => s.setConfigureModalTable);
+  const nullDefault = useApp((s) => s.form.null_policy_default);
+  const nullMechanism = useApp((s) => s.form.null_policy_mechanism);
+  const setForm = useApp((s) => s.setForm);
 
   if (!parsed) {
     return (
@@ -29,6 +35,83 @@ export function TablesPage() {
             to generators.
           </p>
         </header>
+
+        <fieldset
+          aria-labelledby="null-policy-heading"
+          className="card p-4 mb-4 space-y-3"
+          data-testid="null-policy-card"
+        >
+          <div className="flex items-baseline justify-between gap-3">
+            <legend id="null-policy-heading" className="text-sm font-semibold">
+              Null policy
+            </legend>
+            <span className="text-xs text-ink-400">
+              MCAR / MAR / MNAR — Rubin 1976
+            </span>
+          </div>
+          <div className="flex gap-3 flex-wrap" role="radiogroup" aria-label="missingness mechanism">
+            {NULL_MECHANISMS.map((m) => (
+              <label
+                key={m}
+                data-testid={`null-mechanism-${m}`}
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === " " || e.key === "Enter") {
+                    e.preventDefault();
+                    setForm({ null_policy_mechanism: m });
+                  }
+                }}
+                className={`pill cursor-pointer border ${
+                  nullMechanism === m
+                    ? "bg-accent-500 text-white border-accent-500"
+                    : "bg-white text-ink-800 border-ink-100"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="null_mechanism"
+                  value={m}
+                  checked={nullMechanism === m}
+                  onChange={() => setForm({ null_policy_mechanism: m })}
+                  className="sr-only"
+                />
+                {m}
+              </label>
+            ))}
+            {nullMechanism && (
+              <button
+                type="button"
+                className="pill text-xs text-ink-400 underline"
+                data-testid="null-mechanism-clear"
+                onClick={() => setForm({ null_policy_mechanism: null })}
+              >
+                clear
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            <label htmlFor="null-default-rate" className="text-xs text-ink-400">
+              default null rate
+            </label>
+            <input
+              id="null-default-rate"
+              data-testid="null-default-rate"
+              type="number"
+              min={0}
+              max={1}
+              step={0.01}
+              value={nullDefault ?? ""}
+              placeholder="0.00"
+              onChange={(e) => {
+                const raw = e.target.value;
+                if (raw === "") return setForm({ null_policy_default: null });
+                const v = Number(raw);
+                if (Number.isFinite(v) && v >= 0 && v <= 1) setForm({ null_policy_default: v });
+              }}
+              className="input w-28"
+            />
+          </div>
+        </fieldset>
 
         <ul className="space-y-3" data-testid="table-list">
           {parsed.tables.map((t) => {
