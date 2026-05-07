@@ -129,9 +129,13 @@ tests → e2e Playwright → real-Chrome walkthrough → commit + push.
   `pii_invention_policy: forbid`.
 - UI: Review page gains a collapsible "LLM directives" expander with
   six fields and a parsed-FK count annotation.
-- Tests: 16 unit + 1 e2e Playwright. Full suite: **181 passing**.
+- Tests: 16 unit + 1 e2e Playwright at increment-3 close. Full suite
+  after subsequent parser hardening + mega-review remediation: **213
+  passing**.
 - Real-browser walkthrough: token_budget=250, output_format=jsonl,
-  realism=high; 44 FK columns auto-listed; validator green.
+  realism=high; FK columns auto-listed; validator green. (Initial run
+  surfaced 44 inline FK columns; the parser hardening landed in
+  ADR-012 raised this to 52 by recovering 8 ALTER TABLE audit FKs.)
 - Closes reportcard.md §10 (F → C+, worst-graded section).
 
 ### Roll-up

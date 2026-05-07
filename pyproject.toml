@@ -54,3 +54,7 @@ ignore = ["E501", "B008"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra -q"
+# Make ``make test`` and ad-hoc ``pytest`` work from repo root without a
+# PYTHONPATH=backend prefix. Authoring-tool source lives under
+# ``backend/sdg_skill_authoring/``.
+pythonpath = ["backend"]

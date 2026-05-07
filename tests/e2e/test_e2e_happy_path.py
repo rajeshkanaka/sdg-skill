@@ -3,8 +3,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 
 def test_happy_path(page, schema_path: Path):
     page.goto("/")

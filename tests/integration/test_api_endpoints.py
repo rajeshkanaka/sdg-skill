@@ -5,9 +5,6 @@ shape matches the pydantic models.
 """
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -112,6 +109,60 @@ def test_post_validate_rejects_bad_yaml(app_client):
     body = r.json()
     assert body["valid"] is False
     assert body["issues"]
+
+
+def test_validate_surfaces_parse_warning_when_ddl_unparseable(app_client):
+    """If the attached DDL fails to parse, the SHA pin can't be cross-checked.
+    The endpoint must surface a typed ``parse_warning`` issue so the UI
+    doesn't render a falsely-green ``valid`` indicator. Pre-fix the
+    exception was silently swallowed."""
+    from unittest.mock import patch
+
+    from sdg_skill_authoring import api as api_module
+
+    valid_yaml = (
+        "apiVersion: sdg-skill.io/v1\n"
+        "kind: DatasetContract\n"
+        "metadata:\n"
+        "  name: demo-x\n"
+        "  description: A perfectly fine description with enough characters.\n"
+        "  owner: rajesh@example.com\n"
+        "spec:\n"
+        "  schema_reference:\n"
+        "    path: ./schema.sql\n"
+        "    sha256: " + ("a" * 64) + "\n"
+        "    ddl_flavor: postgresql\n"
+        "  defaults:\n"
+        "    rows: 10\n"
+        "    locale: en-IN\n"
+        "  tables:\n"
+        "    tblFoo:\n"
+        "      rows: 10\n"
+        "      columns:\n"
+        "        id:\n"
+        "          generator: core.uuid_v4\n"
+    )
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("simulated parser blow-up")
+
+    with patch.object(api_module, "_parse_cached", side_effect=_boom):
+        r = app_client.post(
+            "/validate",
+            json={
+                "yaml_text": valid_yaml,
+                "raw_ddl": 'CREATE TABLE "x" ("id" UUID PRIMARY KEY);',
+                "ddl_flavor": "postgresql",
+            },
+        )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    parse_warnings = [i for i in body["issues"] if i["code"] == "parse_warning"]
+    assert len(parse_warnings) == 1, body
+    assert "could not parse" in parse_warnings[0]["message"].lower()
+    # ``valid`` is computed by validate_yaml from issues — appending the
+    # parse_warning AFTER it forces False.
+    assert body["valid"] is False
 
 
 def test_post_load_round_trip(app_client, delta_astra_ddl, parsed_delta_astra):

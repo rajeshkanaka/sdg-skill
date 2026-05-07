@@ -190,7 +190,7 @@ make authoring-unit     # unit only (sub-second)
 make test               # original Phase-0 skill-runtime tests
 ```
 
-Current state: **184 tests passing**.
+Current state: **213 tests passing**.
 
 ---
 

@@ -4,7 +4,6 @@ from __future__ import annotations
 import re
 
 import pytest
-
 from sdg_skill_authoring.composer import (
     compose,
     form_from_yaml,
@@ -74,6 +73,41 @@ def test_compose_fk_columns_marked_do_not_invent(parsed_delta_astra):
     text = compose(form, parsed_delta_astra)
     assert "do_not_invent: true" in text
     assert "core.fk_reference" in text
+
+
+def test_compose_fk_column_with_null_rate_respects_user_choice(parsed_delta_astra):
+    """An FK column with a user-set ``null_rate`` must keep both the
+    auto-applied ``core.fk_reference`` generator AND the user's null_rate.
+    Pre-fix the FK branch returned early and silently dropped null_rate."""
+    # Locate any FK column on the schema to exercise.
+    target_table = None
+    target_column = None
+    for t in parsed_delta_astra.tables:
+        for c in t.columns:
+            if c.fk_target is not None:
+                target_table = t.name
+                target_column = c.name
+                break
+        if target_table:
+            break
+    assert target_table and target_column, "no FK column found in fixture"
+
+    form = _form_for(parsed_delta_astra)
+    for tc in form.tables:
+        if tc.name == target_table:
+            for cc in tc.columns:
+                if cc.name == target_column:
+                    cc.null_rate = 0.10
+                    break
+            break
+
+    text = compose(form, parsed_delta_astra)
+    doc = load_yaml(text)
+    col = doc["spec"]["tables"][target_table]["columns"][target_column]
+    assert col["generator"] == "core.fk_reference"
+    assert col["do_not_invent"] is True
+    assert "references" in col
+    assert col["null_rate"] == 0.10
 
 
 def test_compose_relationships_block_present(parsed_delta_astra):

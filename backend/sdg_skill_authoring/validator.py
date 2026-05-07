@@ -49,11 +49,38 @@ def _format_issue(err: jsonschema.ValidationError) -> ValidationIssue:
     )
 
 
+def _check_schema_ref_conflict(doc: dict[str, Any]) -> ValidationIssue | None:
+    """Both ``spec.schema_ref`` (legacy) and ``spec.schema_reference`` (new)
+    present is a oneOf violation, but jsonschema's stock message dumps the
+    whole spec body — useless for the UI. Emit a pinpoint, typed issue.
+    Common cause: copying an example contract and only partially updating
+    it.
+    """
+    spec = (doc or {}).get("spec")
+    if not isinstance(spec, dict):
+        return None
+    if "schema_ref" in spec and "schema_reference" in spec:
+        return ValidationIssue(
+            path="/spec",
+            message=(
+                "cannot set both `schema_ref` (legacy) and `schema_reference`; "
+                "pick one — `schema_reference` is the current shape, "
+                "`schema_ref` is kept only for backward compatibility."
+            ),
+            code="schema_ref_conflict",
+        )
+    return None
+
+
 def validate_doc(doc: dict[str, Any], schema_path: str | Path) -> list[ValidationIssue]:
     schema = _load_schema(schema_path)
     validator = Draft202012Validator(schema)
     errors = sorted(validator.iter_errors(doc), key=lambda e: list(e.absolute_path))
-    return [_format_issue(e) for e in errors]
+    issues = [_format_issue(e) for e in errors]
+    conflict = _check_schema_ref_conflict(doc)
+    if conflict is not None:
+        issues.append(conflict)
+    return issues
 
 
 def verify_sha_match(doc: dict[str, Any], parsed: Any) -> ValidationIssue | None:

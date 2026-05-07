@@ -23,7 +23,6 @@ from __future__ import annotations
 import re
 
 from ruamel.yaml import YAML
-
 from sdg_skill_authoring.composer import compose, form_from_yaml, load_yaml
 from sdg_skill_authoring.models import ColumnChoice, FormState, TableChoice
 from sdg_skill_authoring.validator import (
@@ -31,7 +30,6 @@ from sdg_skill_authoring.validator import (
     validate_yaml,
     verify_sha_match,
 )
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -177,6 +175,23 @@ def test_validator_rejects_both_schema_ref_and_schema_reference(contract_schema_
     issues = validate_doc(doc, contract_schema_path)
     # oneOf failure surfaces as 'oneOf' or its sub-failures.
     assert issues, "expected oneOf violation when both keys present"
+
+
+def test_validator_emits_typed_issue_for_both_keys_present(contract_schema_path):
+    """The raw jsonschema oneOf message is opaque (it dumps the entire spec
+    body). When BOTH ``schema_ref`` and ``schema_reference`` are present the
+    validator emits an additional, pinpoint issue so the UI can render
+    ``cannot set both ... pick one``. This is the single most-common
+    "I copied an example contract" foot-gun."""
+    doc = _minimum_valid_doc_new_shape()
+    doc["spec"]["schema_ref"] = "./schema.sql"
+    issues = validate_doc(doc, contract_schema_path)
+    typed = [i for i in issues if i.code == "schema_ref_conflict"]
+    assert len(typed) == 1, f"expected one schema_ref_conflict issue, got {issues}"
+    assert "both" in typed[0].message.lower()
+    assert "schema_ref" in typed[0].message
+    assert "schema_reference" in typed[0].message
+    assert typed[0].path == "/spec"
 
 
 # ---------------------------------------------------------------------------

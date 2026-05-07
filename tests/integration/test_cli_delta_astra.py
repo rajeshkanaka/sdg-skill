@@ -1,13 +1,10 @@
 """Integration test for the CLI's --non-interactive flow on Delta Astra."""
 from __future__ import annotations
 
-import json
 import shutil
 import subprocess
 import sys
 from pathlib import Path
-
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 

@@ -28,7 +28,6 @@ Design choices
 from __future__ import annotations
 
 import io
-from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -75,9 +74,12 @@ def topological_order(parsed: ParsedSchema) -> list[str]:
     deps: dict[str, set[str]] = {n: set() for n in table_names}
     for t in parsed.tables:
         for c in t.columns:
-            if c.fk_target is not None and c.fk_target[0] in deps:
-                if c.fk_target[0] != t.name:  # ignore self-FK for ordering
-                    deps[t.name].add(c.fk_target[0])
+            if (
+                c.fk_target is not None
+                and c.fk_target[0] in deps
+                and c.fk_target[0] != t.name  # ignore self-FK for ordering
+            ):
+                deps[t.name].add(c.fk_target[0])
 
     remaining = dict(deps)
     out: list[str] = []
@@ -308,9 +310,7 @@ def _build_schema_reference(ctx: _ComposeContext) -> CommentedMap:
 def _build_defaults(ctx: _ComposeContext) -> CommentedMap:
     d = CommentedMap()
     d["locale"] = ctx.form.locale
-    if ctx.form.compliance == "pii":
-        d["pii_policy"] = "synthetic"
-    elif ctx.form.compliance in {"hipaa", "pci"}:
+    if ctx.form.compliance == "pii" or ctx.form.compliance in {"hipaa", "pci"}:
         d["pii_policy"] = "synthetic"
     return d
 
@@ -350,6 +350,14 @@ def _build_column(
         col["generator"] = "core.fk_reference"
         col["do_not_invent"] = True
         col["references"] = f"{parsed_col.fk_target[0]}.{parsed_col.fk_target[1]}"
+        # FK columns can still carry user-supplied null_rate / pii — the
+        # FK generator handles existence, the user's null_rate handles
+        # density. Pre-fix the FK branch returned early and silently
+        # dropped these fields.
+        if choice and choice.null_rate is not None:
+            col["null_rate"] = float(choice.null_rate)
+        if choice and choice.pii:
+            col["pii"] = CommentedMap({"is_pii": True, "policy": "synthetic"})
         return col
     if choice and choice.generator:
         col["generator"] = choice.generator
@@ -360,8 +368,10 @@ def _build_column(
     if choice and choice.pii:
         col["pii"] = CommentedMap({"is_pii": True, "policy": "synthetic"})
     if "generator" not in col:
-        # Either no user input at all, or user set fields (null_rate, pii) but
-        # no generator — schema requires `generator`, so leave a safe fallback.
+        # No user input at all (or only null_rate / pii). Schema requires
+        # `generator`, so leave a safe fallback. ``core.lorem_short`` is
+        # the right default for non-FK columns; FK columns are handled
+        # by the early-return branch above and never reach here.
         col["generator"] = "core.lorem_short"
     # Move generator to the top so the YAML reads naturally.
     if list(col.keys())[0] != "generator":

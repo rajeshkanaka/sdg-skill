@@ -56,7 +56,7 @@ and no more D−. Roll-up: **B+**.
   paths represented.
 - Round-trip preservation via `ruamel.yaml`.
 - Pattern catalog as data, not code.
-- 181 tests including 6 real-browser e2e + 3 manual Chrome
+- 213 tests including 6 real-browser e2e + 3 manual Chrome
   walkthroughs.
 
 ## What we missed (ranked, refreshed)

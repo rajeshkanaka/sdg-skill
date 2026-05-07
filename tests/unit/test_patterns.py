@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import pytest
-
 from sdg_skill_authoring.models import ParsedColumn
 
 

@@ -36,6 +36,7 @@ from fastapi.responses import JSONResponse
 from . import __version__
 from .composer import compose, form_from_yaml
 from .models import (
+    MAX_DDL_BYTES,
     ColumnSuggestion,
     ComposeResponse,
     DDLFlavor,
@@ -47,23 +48,41 @@ from .models import (
     TableSummary,
     ValidateRequest,
     ValidateResponse,
+    ValidationIssue,
 )
 from .parser import ParsedSchema, parse_ddl, sha256_hex
 from .patterns import PatternMatcher
 from .validator import validate_yaml
 
-
 # ---------------------------------------------------------------------------
 # Parse cache — see module docstring.
 # ---------------------------------------------------------------------------
 
-_PARSE_CACHE: "OrderedDict[tuple[str, DDLFlavor | None], ParsedSchema]" = OrderedDict()
+_PARSE_CACHE: OrderedDict[tuple[str, DDLFlavor | None], ParsedSchema] = OrderedDict()
 _PARSE_CACHE_LOCK = threading.Lock()
-_PARSE_CACHE_MAX = 32
+# A single browser tab rarely has more than 1–2 distinct DDLs in flight;
+# 8 is plenty and surfaces eviction bugs faster in CI than the original
+# 32. Production use never approaches this limit.
+_PARSE_CACHE_MAX = 8
 
 
 def _parse_cached(raw_ddl: str, flavor: DDLFlavor | None = None) -> ParsedSchema:
-    """Memoized ``parse_ddl``. Key: ``(sha256(LF-normalized_ddl), flavor)``.
+    """Memoized ``parse_ddl`` keyed on ``(sha, parsed.ddl_flavor)``.
+
+    Why not ``(sha, requested_flavor)``? Because the UI's call sequence
+    is /parse (no flavor — let the parser auto-detect) followed by
+    debounced /compose calls (``form.ddl_flavor='postgresql'`` filled
+    in from the parsed DTO). Keying on the *requested* flavor splits
+    these into separate slots and misses 100% of the time. The fix:
+    the canonical cache key is always the parser's output flavor.
+
+    Lookup logic:
+
+    * ``flavor=None`` (auto-detect): match any cached entry with the
+      same SHA. Postgres DDL stored under any flavor is fine.
+    * ``flavor=<X>`` (explicit): require an exact ``(sha, X)`` match.
+      Different requested flavors mean different parser paths, so they
+      genuinely belong in separate slots.
 
     Newline normalization in the cache key matches ``parse_ddl``'s
     behavior: a multipart upload (browser CRLF-normalized) and a raw JSON
@@ -71,30 +90,54 @@ def _parse_cached(raw_ddl: str, flavor: DDLFlavor | None = None) -> ParsedSchema
     same SHA in the contract pin.
 
     Thread-safe via double-checked locking. Concurrent first-time misses
-    on the same key may all run ``parse_ddl`` (independent work), but the
-    first one to complete the post-parse lock acquisition wins; the
-    others see its result and return it, discarding their own. So every
-    caller for the same ``(sha, flavor)`` ends up with the same
-    ``ParsedSchema`` object.
+    may all run ``parse_ddl`` (independent work), but the first one to
+    complete the post-parse lock acquisition wins; the others see its
+    result and return it, discarding their own.
     """
     normalized = raw_ddl.replace("\r\n", "\n").replace("\r", "\n")
-    key = (sha256_hex(normalized), flavor)
-    with _PARSE_CACHE_LOCK:
-        cached = _PARSE_CACHE.get(key)
+    sha = sha256_hex(normalized)
+    requested_key = (sha, flavor)
+
+    def _lookup() -> ParsedSchema | None:
+        # Fast path: exact (sha, flavor) match.
+        cached = _PARSE_CACHE.get(requested_key)
         if cached is not None:
-            _PARSE_CACHE.move_to_end(key)
+            _PARSE_CACHE.move_to_end(requested_key)
             return cached
+        # Auto-detect callers (/parse with no flavor) accept any
+        # entry for the same SHA — the parser would have produced
+        # the same ParsedSchema regardless of which canonical flavor
+        # we recorded.
+        if flavor is None:
+            for k in list(_PARSE_CACHE.keys()):
+                if k[0] == sha:
+                    _PARSE_CACHE.move_to_end(k)
+                    return _PARSE_CACHE[k]
+        return None
+
+    with _PARSE_CACHE_LOCK:
+        hit = _lookup()
+        if hit is not None:
+            return hit
+
     # Cache miss — parse outside the lock so concurrent misses on
     # different keys don't serialize on a slow parse.
     parsed = parse_ddl(raw_ddl, flavor)
+    canonical_key = (sha, parsed.ddl_flavor)
+
     with _PARSE_CACHE_LOCK:
         # Another thread may have populated the cache while we parsed.
-        winner = _PARSE_CACHE.get(key)
-        if winner is not None:
-            _PARSE_CACHE.move_to_end(key)
-            return winner
-        _PARSE_CACHE[key] = parsed
-        _PARSE_CACHE.move_to_end(key)
+        hit = _lookup()
+        if hit is not None:
+            return hit
+        # Store under the canonical (post-parse) key so subsequent
+        # explicit-flavor callers find us. If the requested flavor
+        # was different from canonical (e.g. caller asked for
+        # ``mysql`` but parser still returned ``mysql``), they're
+        # equal — single insert. The flavor=None path stores under
+        # canonical only.
+        _PARSE_CACHE[canonical_key] = parsed
+        _PARSE_CACHE.move_to_end(canonical_key)
         while len(_PARSE_CACHE) > _PARSE_CACHE_MAX:
             _PARSE_CACHE.popitem(last=False)
     return parsed
@@ -161,10 +204,25 @@ def create_app() -> FastAPI:
         file: UploadFile | None = File(default=None),
         ddl: str | None = Form(default=None),
     ) -> ParsedSchemaDTO:
-        """Parse a DDL file (multipart) or raw DDL text (form field)."""
+        """Parse a DDL file (multipart) or raw DDL text (form field).
+
+        Inputs over MAX_DDL_BYTES are rejected with 413 so the regex
+        pre-pass and sqlglot parser don't see pathological sizes.
+        """
         if file is not None:
-            raw = (await file.read()).decode("utf-8", errors="replace")
-        elif ddl:
+            raw_bytes = await file.read()
+            if len(raw_bytes) > MAX_DDL_BYTES:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"DDL upload exceeds {MAX_DDL_BYTES // (1024 * 1024)} MB cap",
+                )
+            raw = raw_bytes.decode("utf-8", errors="replace")
+        elif ddl is not None and ddl != "":
+            if len(ddl.encode("utf-8")) > MAX_DDL_BYTES:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"DDL field exceeds {MAX_DDL_BYTES // (1024 * 1024)} MB cap",
+                )
             raw = ddl
         else:
             raise HTTPException(status_code=400, detail="provide `file` or `ddl`")
@@ -185,15 +243,36 @@ def create_app() -> FastAPI:
     @app.post("/validate", response_model=ValidateResponse)
     def validate_endpoint(req: ValidateRequest) -> ValidateResponse:
         parsed = None
+        parse_error: str | None = None
         if req.raw_ddl:
             try:
                 parsed = _parse_cached(req.raw_ddl, req.ddl_flavor)
-            except Exception:
-                # Parser failures shouldn't mask schema-level issues. The UI
-                # already surfaces parser warnings on /parse; here we just
-                # skip the semantic SHA check.
+            except Exception as exc:
+                # Parser failures shouldn't mask schema-level issues — but
+                # we must not silently green-light a contract whose
+                # ``schema_reference.sha256`` we couldn't actually verify.
+                # Surface a typed warning so the UI can render
+                # "could not verify pin against attached DDL" instead of
+                # falsely-green.
                 parsed = None
+                parse_error = str(exc) or exc.__class__.__name__
         valid, issues = validate_yaml(req.yaml_text, _SCHEMA_PATH, parsed=parsed)
+        if parse_error is not None:
+            issues.append(
+                ValidationIssue(
+                    path="/spec/schema_reference",
+                    message=(
+                        "could not parse attached DDL to verify SHA pin: "
+                        f"{parse_error}. The contract's ``schema_reference.sha256`` "
+                        "was NOT cross-checked."
+                    ),
+                    code="parse_warning",
+                )
+            )
+            # An unverifiable pin cannot be silently green — pre-fix the
+            # exception was swallowed and the UI rendered ``valid: True``
+            # while the SHA cross-check had not actually run.
+            valid = False
         return ValidateResponse(valid=valid, issues=issues)
 
     @app.post("/load", response_model=LoadResponse)

@@ -7,12 +7,18 @@ this file.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 DDLFlavor = Literal["postgresql", "mysql", "sqlserver", "oracle", "sqlite", "unknown"]
+
+# 2 MB cap on user-supplied DDL/YAML strings. Delta Astra is ~60 KB, so
+# this is 30× the realistic max — but it bounds the regex pre-pass and
+# sqlglot parse so a worker thread can't be tied up on a pathological
+# blob (worst-case backtracking is a function of input length).
+MAX_DDL_BYTES = 2 * 1024 * 1024
 
 
 # ---------------------------------------------------------------------------
@@ -76,7 +82,7 @@ class ColumnSuggestion(BaseModel):
     nullable: bool
     pk_member: bool
     fk_target: tuple[str, str] | None = None
-    suggestions: list["SuggestionDTO"] = Field(default_factory=list)
+    suggestions: list[SuggestionDTO] = Field(default_factory=list)
 
 
 class SuggestionDTO(BaseModel):
@@ -146,7 +152,8 @@ class FormState(BaseModel):
     requires: dict[str, str] = Field(default_factory=lambda: {"india": "^1.0.0"})
     tables: list[TableChoice] = Field(default_factory=list)
     banned: list[str] = Field(default_factory=list)
-    raw_ddl: str | None = None  # optional; used by /compose when re-parsing
+    raw_ddl: str | None = Field(default=None, max_length=MAX_DDL_BYTES)
+    """Optional; used by /compose when re-parsing. Capped to MAX_DDL_BYTES."""
 
 
 class ValidationIssue(BaseModel):
@@ -156,8 +163,9 @@ class ValidationIssue(BaseModel):
 
 
 class ValidateRequest(BaseModel):
-    yaml_text: str
-    raw_ddl: str | None = None  # optional; enables semantic SHA-mismatch check
+    yaml_text: str = Field(max_length=MAX_DDL_BYTES)
+    raw_ddl: str | None = Field(default=None, max_length=MAX_DDL_BYTES)
+    """Optional — enables semantic SHA-mismatch check. Capped to MAX_DDL_BYTES."""
     ddl_flavor: DDLFlavor | None = None
 
 
@@ -171,7 +179,7 @@ class ComposeResponse(BaseModel):
 
 
 class LoadRequest(BaseModel):
-    yaml_text: str
+    yaml_text: str = Field(max_length=MAX_DDL_BYTES)
 
 
 class LoadResponse(BaseModel):

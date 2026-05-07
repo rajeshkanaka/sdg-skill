@@ -41,7 +41,7 @@ class PatternMatcher:
         self._entries = entries
 
     @classmethod
-    def from_yaml(cls, path: str | Path) -> "PatternMatcher":
+    def from_yaml(cls, path: str | Path) -> PatternMatcher:
         raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
         if not isinstance(raw, dict) or "patterns" not in raw:
             raise ValueError(f"{path}: missing top-level 'patterns:' key")

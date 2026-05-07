@@ -11,23 +11,14 @@
 
 | Field | Value |
 |-------|-------|
-| **Phase** | E — C+ → B+ campaign **shipped**. Authoring tool (UI + CLI + backend) green at 184 tests. Reportcard regraded **B+**. |
-| **Active task** | None — campaign closed by review-driven reconciliation (template ↔ schema gate, deleted duplicate `schema/`, README claims pruned to what ships). Next: pick from "Path B+ → A−" (reproducibility, PII taxonomy, severity tiers — see `reportcard.md`). |
-| **Branch** | `main` (clean once the reconciliation commit is pushed). |
-| **Last commit** | `9da16be` — `docs(readme): rewrite root + UI READMEs as a clear story`. Reconciliation commit follows. |
-| **Last action** | Acted on `docs/plans/SPECS-MD-v2-REVIEW.md`: added template round-trip gate test, stripped unsupported fields from `docs/specs-template.md`, bannered the aspirational filled example, repaired README CLI claims, deleted duplicate `schema/` directory, refreshed test count to 184. |
+| **Phase** | E — C+ → B+ campaign **shipped**, parser + cache hardened to address mega-review findings. Authoring tool (UI + CLI + backend) green at 213 tests. Reportcard regraded **B+** with the next set of A− work scoped (see `docs/plans/MEGA-REVIEW-2026-05-07.md`). |
+| **Active task** | None — mega-review remediation closed: cache flavor-key skew fixed (zero hit-rate regression repaired), 2 MB DDL cap added, ReDoS-prone regexes replaced with linear-time variants, schema_ref/schema_reference conflict surfaced as typed issue, FK-aware composer null_rate handling, /validate parse-warning surfaced, `make test` PYTHONPATH fixed, FK count assertions ranged. |
+| **Branch** | `main`. |
+| **Last commit** | (set on next push — see `git log -1` after the remediation commit lands.) |
+| **Last action** | Implemented all 11 P0/P1/P2/P3 items from `docs/plans/MEGA-REVIEW-2026-05-07.md` with TDD: 15 new tests covering each fix, 0 regressions in the existing 198. |
 | **Next action** | Decide which of the three "Path B+ → A−" increments to ship next: reproducibility (seed + idempotency), PII taxonomy (HIPAA-18 / GDPR Art 9 / Presidio entities), or validator severity tiers. |
 | **Blockers** | None. |
-| **Decision log** | ADR-001 legacy prompt structure · ADR-002 Vertex Gemini Flash 2.5 + temp=0 · ADR-003 reflector deferred · ADR-004 vocabulary correction (`specs.md` authored, `skills.md` generated) · ADR-009 `schema_reference` object + legacy alias · ADR-010 `null_policy` with Rubin 1976 mechanism · ADR-011 composer auto-lifts FK `do_not_invent`. |
-
-## Canonical references for the CTO meeting (2026-04-29 12:00 IST)
-
-| Document | Purpose | First-read |
-|---|---|---|
-| **`docs/plans/CONTRACT-v1.md`** | Universal-contract pivot plan with two-round principal-architect reflection | Start at "How to read this document" block + §1 + §4.4 + §14 |
-| `docs/plans/CONTRACT-v1-arch.md` | Implementation phasing companion: T49–T70 task IDs, file inventory, risk matrix | After CTO buy-in on the canonical plan |
-| `docs/sdg-skill-flow.excalidraw` | Today's pipeline (pre-pivot) flow diagram. JSON valid; PNG render pending chromium env fix | Optional visual aid for the demo |
-| `docs/decisions.md` | ADR log; ADR-004 (pivot) + ADR-005 (domain packs) to be appended after sign-off | Audit trail |
+| **Decision log** | ADR-001 legacy prompt structure · ADR-002 Vertex Gemini Flash 2.5 + temp=0 · ADR-003 reflector deferred · ADR-004 vocabulary correction (`specs.md` authored, `skills.md` generated) · ADR-009 `schema_reference` object + legacy alias · ADR-010 `null_policy` with Rubin 1976 mechanism · ADR-011 composer auto-lifts FK `do_not_invent` · ADR-012 parser strips and regex-extracts ALTER TABLE FKs · ADR-013 SHA-keyed parse cache (cache key normalised by `parsed.ddl_flavor` post-fix). |
 
 ## Recent session log (committed work)
 

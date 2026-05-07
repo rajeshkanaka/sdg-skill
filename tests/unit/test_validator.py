@@ -1,11 +1,7 @@
 """Validator tests against contract-v1.schema.json."""
 from __future__ import annotations
 
-import json
-
-import pytest
 from ruamel.yaml import YAML
-
 from sdg_skill_authoring.composer import compose
 from sdg_skill_authoring.models import ColumnChoice, FormState, TableChoice
 from sdg_skill_authoring.validator import validate_doc, validate_yaml

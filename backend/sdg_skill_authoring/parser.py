@@ -49,9 +49,18 @@ logging.getLogger("sqlglot").setLevel(logging.ERROR)
 # Identifiers may be PostgreSQL-style double-quoted ("foo") or bare (foo).
 _IDENT = r'(?:"[^"]+"|[A-Za-z_][\w]*)'
 
+# `ALTER TABLE x <body>;` — body anchored to a non-whitespace, non-``;``
+# first char (so the greedy ``\s+`` after the table identifier doesn't
+# overlap with the body class) then ``[^;]*`` to its terminator. Both
+# halves are linear in input length and they don't compete: pre-fix
+# used ``\s+...(.+?);`` with DOTALL which was *quadratic* when the
+# terminator was missing because ``\s+`` and ``.+?`` could both
+# backtrack across the same whitespace tail. ALTER TABLE bodies are
+# statement-level and start with keywords (``ADD``, ``DROP``, ...) so
+# leading-non-whitespace is sound.
 _ALTER_TABLE_BLOCK = re.compile(
-    rf"\bALTER\s+TABLE\s+(?P<table>{_IDENT})\s+(?P<body>.+?);",
-    re.IGNORECASE | re.DOTALL,
+    rf"\bALTER\s+TABLE\s+(?P<table>{_IDENT})\s+(?P<body>[^\s;][^;]*);",
+    re.IGNORECASE,
 )
 
 _FK_CLAUSE = re.compile(
@@ -69,11 +78,20 @@ _CREATE_EXTENSION = re.compile(
 
 # `CREATE OR REPLACE FUNCTION ... AS $$ <body> $$ [LANGUAGE x] ;` — the
 # `$$ ... $$` dollar-quoted block can contain semicolons, so we cannot
-# split-by-`;`. We match the outer envelope.
+# split-by-`;`. The header is matched with a class that excludes ``$``
+# (so it can't backtrack across the body); the body is matched with the
+# manual unrolling ``[^$]*(?:\$[^$][^$]*)*`` which is linear: every step
+# consumes at least one character. Pre-fix used ``[^$]*?\$\$.*?\$\$``
+# which has two adjacent lazy quantifiers — pathological on inputs
+# missing the closing ``$$``.
 _CREATE_FUNCTION = re.compile(
-    r"\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\b[^$]*?\$\$.*?\$\$\s*"
-    r"(?:LANGUAGE\s+\w+\s*)?;",
-    re.IGNORECASE | re.DOTALL,
+    r"\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\b"
+    r"[^$;]*"
+    r"\$\$"
+    r"[^$]*(?:\$[^$][^$]*)*"
+    r"\$\$"
+    r"\s*(?:LANGUAGE\s+\w+\s*)?;",
+    re.IGNORECASE,
 )
 
 
@@ -178,7 +196,11 @@ def parse_ddl(ddl: str, flavor: DDLFlavor | None = None) -> ParsedSchema:
 
     try:
         statements = sqlglot.parse(stripped, read=dialect)
-    except sqlglot.errors.ParseError as exc:
+    except sqlglot.errors.SqlglotError as exc:
+        # ParseError, TokenError, etc. — catch the whole family so a
+        # pathological body (e.g. unterminated $$) doesn't crash the
+        # endpoint after the strip-pass already pulled the FK info we
+        # care about.
         warnings.append(f"top-level parse error: {exc}")
         statements = []
 

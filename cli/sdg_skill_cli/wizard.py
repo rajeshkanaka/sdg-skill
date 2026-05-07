@@ -14,14 +14,12 @@ from __future__ import annotations
 
 import json
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 import typer
 from rich.console import Console
 from rich.table import Table
-
 from sdg_skill_authoring.composer import compose
 from sdg_skill_authoring.models import ColumnChoice, FormState, TableChoice
 from sdg_skill_authoring.parser import parse_file
