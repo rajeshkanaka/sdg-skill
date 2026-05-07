@@ -1,0 +1,6 @@
+id,file_url
+1,https://cdn.example.com/path/a.txt
+2,https://files.example.org/b.csv
+3,https://cdn.example.com/path/c.png
+4,https://malicious.example.net/d.bin
+5,https://files.example.org/e.json

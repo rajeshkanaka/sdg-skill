@@ -96,16 +96,16 @@ def test_compose_rejects_nul_bytes(runner, tmp_path):
     assert "NUL" in result.output
 
 
-def test_validate_existing_run(runner, schema_toy, tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    run_dir = tmp_path / "myrun"
+def test_validate_rejects_run_dir_missing_artefacts(runner, tmp_path):
+    """The validate verb expects parsed_schema.json + specs.md + skills.md."""
+    run_dir = tmp_path / "20260507-120000Z-deadbeef"
     run_dir.mkdir()
-    runner.invoke(app, ["compose", str(schema_toy), "--out", str(run_dir / "specs.md")])
     result = runner.invoke(app, ["validate", str(run_dir)])
-    assert result.exit_code == 0
-    payload = json.loads(result.stdout)
-    assert payload["passed"] is True
-    assert payload["checks"][0]["id"] == "G09"
+    assert result.exit_code == 2
+    combined = (result.stderr or "") + (result.output or "")
+    # The error message lists each missing artefact by name.
+    assert "parsed_schema.json" in combined
+    assert "skills.md" in combined
 
 
 def test_generate_no_args_exits_nonzero(runner):

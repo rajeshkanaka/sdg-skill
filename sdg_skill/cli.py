@@ -52,6 +52,12 @@ from sdg_skill.parser.serialize import (
     load as load_parsed_schema,
 )
 from sdg_skill.validator.g09_well_formed import check as check_well_formed
+from sdg_skill.validator.runner import (
+    report_to_dict as _validation_report_to_dict,
+)
+from sdg_skill.validator.runner import (
+    validate_run as _validate_run,
+)
 
 # Phase-0 ships only the Vertex provider. The list below is the typed
 # allow-list the ``generate`` verb compares against; the names that
@@ -350,35 +356,114 @@ def validate(  # noqa: A001 — shadows builtin intentionally; this is a CLI ver
         exists=True,
         file_okay=False,
         dir_okay=True,
-        help="Run directory containing the generated skill artifact and data/",
+        help="Run directory containing parsed_schema.json, specs.md, skills.md, and data/.",
     ),
 ) -> None:
-    """[Phase 0+] Run gates G01–G10 on a run directory."""
-    specs = run_dir / "specs.md"
-    if not specs.exists():
-        err.print(f"[red]no specs.md at {specs}[/red]")
+    """Run gates G01–G10 on a run directory and emit validation_report.json.
+
+    Reads three artefacts from ``run_dir``:
+
+    * ``parsed_schema.json`` — emitted by ``sdg-skill compose``.
+    * ``specs.md``           — the authored contract YAML.
+    * ``skills.md``          — the composed skill artifact.
+
+    Writes ``validation_report.json`` next to those three. Exit code 0
+    on pass, 2 on any gate failure.
+    """
+    import yaml as _yaml
+    from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
+
+    parsed_path = run_dir / "parsed_schema.json"
+    contract_path = run_dir / "specs.md"
+    skills_path = run_dir / "skills.md"
+
+    missing: list[str] = []
+    if not parsed_path.exists():
+        missing.append("parsed_schema.json")
+    if not contract_path.exists():
+        missing.append("specs.md")
+    if not skills_path.exists():
+        missing.append("skills.md")
+    if missing:
+        err.print(
+            f"[red]error:[/red] {run_dir} is missing required artefact(s): "
+            f"{', '.join(missing)}. Run `sdg-skill compose` and `sdg-skill generate` first."
+        )
         raise typer.Exit(code=2)
-    result = check_well_formed(specs.read_text(encoding="utf-8"))
-    payload = {
-        "run_dir": str(run_dir),
-        "checks": [
-            {
-                "id": result.id,
-                "name": result.name,
-                "category": result.category,
-                "passed": result.passed,
-                "detail": result.detail,
-                "metrics": result.metrics,
-            }
-        ],
-        "passed": result.passed,
-    }
+
+    try:
+        parsed = load_parsed_schema(parsed_path)
+    except ParsedSchemaVersionError as exc:
+        err.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(code=2) from exc
+    except Exception as exc:  # noqa: BLE001 — surface load error verbatim.
+        err.print(f"[red]error:[/red] could not load {parsed_path}: {exc}")
+        raise typer.Exit(code=2) from exc
+
+    try:
+        contract = _yaml.safe_load(contract_path.read_text(encoding="utf-8"))
+    except _yaml.YAMLError as exc:
+        err.print(f"[red]error:[/red] could not parse {contract_path} as YAML: {exc}")
+        raise typer.Exit(code=2) from exc
+    if not isinstance(contract, dict):
+        err.print(
+            f"[red]error:[/red] {contract_path} did not parse to a YAML mapping; "
+            "ensure it is the authored DatasetContract, not the skill artifact."
+        )
+        raise typer.Exit(code=2)
+
+    skills_md = skills_path.read_text(encoding="utf-8")
+
+    # The validation-report schema pins run_id to a YYYYMMDD-HHMMSSZ-<8 hex>
+    # pattern. The run_dir is conventionally named that way; if it isn't,
+    # fail loud rather than fabricate a value that won't survive the schema check.
+    from sdg_skill.io.run_id import is_valid as _is_valid_run_id
+
+    run_id = run_dir.resolve().name
+    if not _is_valid_run_id(run_id):
+        err.print(
+            f"[red]error:[/red] run directory name {run_id!r} is not a valid run id "
+            "(expected YYYYMMDD-HHMMSSZ-<8 hex>). Either rename the directory or "
+            "re-run sdg-skill compose to create one with a fresh run id."
+        )
+        raise typer.Exit(code=2)
+
+    report = _validate_run(
+        run_dir=run_dir,
+        parsed=parsed,
+        contract=contract,
+        skills_md=skills_md,
+        run_id=run_id,
+    )
+    payload = _validation_report_to_dict(report)
+
+    schema = json.loads(
+        (
+            Path(__file__).resolve().parents[1]
+            / "specs"
+            / "schemas"
+            / "validation-report.schema.json"
+        ).read_text(encoding="utf-8")
+    )
+    Draft202012Validator(schema).validate(payload)
+
     report_path = run_dir / "validation_report.json"
     report_path.write_text(
         json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8"
     )
-    print(json.dumps(payload, indent=2, sort_keys=True))
-    if not result.passed:
+
+    # One stderr line per gate. Plain writes — Rich highlighting on
+    # short status tokens has been known to confuse downstream greppers.
+    for c in payload["checks"]:
+        sys.stderr.write(f"{c['id']} {c['name']}: {c['status']} — {c['detail']}\n")
+    sys.stderr.write(
+        f"summary: pass={payload['summary']['pass']} "
+        f"fail={payload['summary']['fail']} "
+        f"skip={payload['summary']['skip']} "
+        f"total={payload['summary']['total']}\n"
+    )
+
+    if not report.passed:
         raise typer.Exit(code=2)
 
 

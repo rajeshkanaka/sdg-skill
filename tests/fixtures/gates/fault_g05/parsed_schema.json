@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "tables": [
+    {
+      "name": "authors",
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "SERIAL",
+          "nullable": false,
+          "default": null,
+          "comment": null,
+          "is_primary_key": true,
+          "is_unique": false,
+          "is_serial": true,
+          "is_identity": true,
+          "is_generated": false,
+          "enum_name": null,
+          "references": null,
+          "inline_check": null
+        },
+        {
+          "name": "name",
+          "sql_type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "comment": null,
+          "is_primary_key": false,
+          "is_unique": false,
+          "is_serial": false,
+          "is_identity": false,
+          "is_generated": false,
+          "enum_name": null,
+          "references": null,
+          "inline_check": null
+        }
+      ],
+      "primary_key": ["id"],
+      "foreign_keys": [],
+      "uniques": [],
+      "checks": [],
+      "comment": null
+    },
+    {
+      "name": "posts",
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "SERIAL",
+          "nullable": false,
+          "default": null,
+          "comment": null,
+          "is_primary_key": true,
+          "is_unique": false,
+          "is_serial": true,
+          "is_identity": true,
+          "is_generated": false,
+          "enum_name": null,
+          "references": null,
+          "inline_check": null
+        },
+        {
+          "name": "title",
+          "sql_type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "comment": null,
+          "is_primary_key": false,
+          "is_unique": false,
+          "is_serial": false,
+          "is_identity": false,
+          "is_generated": false,
+          "enum_name": null,
+          "references": null,
+          "inline_check": null
+        }
+      ],
+      "primary_key": ["id"],
+      "foreign_keys": [],
+      "uniques": [],
+      "checks": [],
+      "comment": null
+    },
+    {
+      "name": "comments",
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "SERIAL",
+          "nullable": false,
+          "default": null,
+          "comment": null,
+          "is_primary_key": true,
+          "is_unique": false,
+          "is_serial": true,
+          "is_identity": true,
+          "is_generated": false,
+          "enum_name": null,
+          "references": null,
+          "inline_check": null
+        },
+        {
+          "name": "post_id",
+          "sql_type": "INTEGER",
+          "nullable": true,
+          "default": null,
+          "comment": null,
+          "is_primary_key": false,
+          "is_unique": false,
+          "is_serial": false,
+          "is_identity": false,
+          "is_generated": false,
+          "enum_name": null,
+          "references": ["posts", "id"],
+          "inline_check": null
+        },
+        {
+          "name": "author_id",
+          "sql_type": "INTEGER",
+          "nullable": true,
+          "default": null,
+          "comment": null,
+          "is_primary_key": false,
+          "is_unique": false,
+          "is_serial": false,
+          "is_identity": false,
+          "is_generated": false,
+          "enum_name": null,
+          "references": ["authors", "id"],
+          "inline_check": null
+        },
+        {
+          "name": "body",
+          "sql_type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "comment": null,
+          "is_primary_key": false,
+          "is_unique": false,
+          "is_serial": false,
+          "is_identity": false,
+          "is_generated": false,
+          "enum_name": null,
+          "references": null,
+          "inline_check": null
+        }
+      ],
+      "primary_key": ["id"],
+      "foreign_keys": [
+        {
+          "columns": ["post_id"],
+          "parent_table": "posts",
+          "parent_columns": ["id"],
+          "name": null
+        },
+        {
+          "columns": ["author_id"],
+          "parent_table": "authors",
+          "parent_columns": ["id"],
+          "name": null
+        }
+      ],
+      "uniques": [],
+      "checks": [],
+      "comment": null
+    }
+  ],
+  "enums": []
+}

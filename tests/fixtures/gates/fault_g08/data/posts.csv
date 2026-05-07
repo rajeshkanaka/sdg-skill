@@ -1,0 +1,9 @@
+id,author_id,title,body,status,published_at
+101,1,On dataset provenance,Provenance is the set of facts that make a dataset trustworthy.,published,2024-06-01T10:00:00Z
+102,2,Why hashes win,Hashes survive renames copies and version skew.,draft,2024-07-01T10:00:00Z
+103,3,Notes on ordering,Topological order keeps FK pools warm.,published,2025-02-14T14:22:00Z
+104,1,Synthetic data real constraints,Constraints are the part that fails first.,archived,2024-08-19T08:30:00Z
+105,4,Reproducibility as a habit,Pin everything record everything.,draft,2024-09-15T10:00:00Z
+106,5,Gates not gatekeepers,A gate is a measurement not a vote.,published,2025-04-20T11:45:00Z
+107,2,Costs in cents,Sum all the small calls the bill is the truth.,published,2024-10-05T09:15:00Z
+108,3,Cycles broken,A cycle ends where you stop tracing it.,archived,2025-01-12T10:00:00Z

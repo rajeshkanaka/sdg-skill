@@ -111,16 +111,25 @@ The README and getting-started already disclose this honestly: `compose=Works`, 
   - **Status:** Done. Three schemas authored under `specs/schemas/` with Draft 2020-12 + `additionalProperties: false`. Adapted to PLAN §6b gates (G01–G10, five categories) and PLAN §10 provenance fields (run id, source hashes, package and prompt-template versions, llm identity, token usage, USD cost, per-stage timings, gate summary). Sixteen new tests in `tests/unit/test_run_artifact_schemas.py`: load + self-validate against the meta-schema + positive fixture + negative fixture (one constraint violated each) + structural invariants for gate ids, categories, provenance fields, and manifest artefact kinds.
   - Acceptance: `python -c "import json; [json.load(open(p)) for p in ('specs/schemas/validation-report.schema.json','specs/schemas/manifest.schema.json','specs/schemas/provenance.schema.json')]"` exits 0. Pytest collects 229 (was 213). (done 2026-05-07, AUTODRIVE-E1)
   - (deps: T06)
-- [ ] **T19** Tests for validator gates G01–G08 (per PLAN §6b). Fixture
+- [x] **T19** Tests for validator gates G01–G08 (per PLAN §6b). Fixture
   layout: `tests/fixtures/gates/{positive,fault_g01,fault_g02,...,fault_g08}/`
   — 1 positive + 8 fault fixtures = 9 dirs total, each containing the
-  CSVs + the parsed schema marker. Each fault must trip exactly its gate.
-  - Acceptance: Each fault fixture causes only its gate to fail; positive
-    fixture passes all 8.
+  CSVs + the parsed schema marker + a contract YAML. Each fault trips
+  exactly its named gate; the positive fixture passes (or scope-skips)
+  every gate.
+  - Acceptance: parametrised matrix in `tests/unit/test_gates.py`. All
+    nine fixtures green; the positive yields `summary={pass:7,fail:0,skip:3,total:10}` (G05/G06/G10 scope-skip). (done 2026-05-07, AUTODRIVE-E3)
   - (deps: T13, T18)
-- [ ] **T20** Implement gates G01–G08 in `sdg_skill/validator/gates.py` (pure Python; pandas optional, dict+set core).
-  - **Status:** Only `validator/g09_well_formed.py` exists. The eight integrity/statistics gates are the headline gap on the runtime path.
-  - Acceptance: T19 green.
+- [x] **T20** Implement gates G01–G08 in `sdg_skill/validator/gates.py`
+  (pure Python; stdlib `csv` + dict + set; no pandas). Each gate is a
+  pure function returning a typed `GateResult`. `sdg_skill/validator/runner.py`
+  orchestrates G01..G09 and adds a G10 placeholder skip ("pending E4").
+  The `sdg-skill validate <run_dir>` CLI verb now drives the orchestrator,
+  schema-validates the report against `specs/schemas/validation-report.schema.json`
+  before writing, prints a one-line summary per check, and exits 0 on
+  pass / 2 on fail.
+  - Acceptance: T19 green; full test count up from 240 to 258. (done
+    2026-05-07, AUTODRIVE-E3)
   - (deps: T19)
 - [x] **T21** Tests for `G09 skill_well_formed`. _(`tests/test_g09_well_formed.py`)_
 - [x] **T22** Implement `G09 skill_well_formed`. _(`sdg_skill/validator/g09_well_formed.py`)_

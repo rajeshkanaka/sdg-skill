@@ -1,0 +1,5 @@
+id,post_id,author_id,body
+1,101,,Great post
+2,,2,Reply on author
+3,102,3,Comment with both populated breaks the XOR
+4,103,,Another comment
