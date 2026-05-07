@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "tables": [
+    {
+      "name": "authors",
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "SERIAL",
+          "nullable": false,
+          "default": null,
+          "comment": null,
+          "is_primary_key": true,
+          "is_unique": false,
+          "is_serial": true,
+          "is_identity": true,
+          "is_generated": false,
+          "enum_name": null,
+          "references": null,
+          "inline_check": null
+        },
+        {
+          "name": "name",
+          "sql_type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "comment": "Display name (1\u2013100 chars).",
+          "is_primary_key": false,
+          "is_unique": false,
+          "is_serial": false,
+          "is_identity": false,
+          "is_generated": false,
+          "enum_name": null,
+          "references": null,
+          "inline_check": null
+        },
+        {
+          "name": "email",
+          "sql_type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "comment": null,
+          "is_primary_key": false,
+          "is_unique": true,
+          "is_serial": false,
+          "is_identity": false,
+          "is_generated": false,
+          "enum_name": null,
+          "references": null,
+          "inline_check": null
+        },
+        {
+          "name": "created_at",
+          "sql_type": "TIMESTAMPTZ",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP",
+          "comment": null,
+          "is_primary_key": false,
+          "is_unique": false,
+          "is_serial": false,
+          "is_identity": false,
+          "is_generated": false,
+          "enum_name": null,
+          "references": null,
+          "inline_check": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [],
+      "uniques": [],
+      "checks": [],
+      "comment": "A blog author."
+    },
+    {
+      "name": "posts",
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "SERIAL",
+          "nullable": false,
+          "default": null,
+          "comment": null,
+          "is_primary_key": true,
+          "is_unique": false,
+          "is_serial": true,
+          "is_identity": true,
+          "is_generated": false,
+          "enum_name": null,
+          "references": null,
+          "inline_check": null
+        },
+        {
+          "name": "author_id",
+          "sql_type": "INT",
+          "nullable": false,
+          "default": null,
+          "comment": null,
+          "is_primary_key": false,
+          "is_unique": false,
+          "is_serial": false,
+          "is_identity": false,
+          "is_generated": false,
+          "enum_name": null,
+          "references": [
+            "authors",
+            "id"
+          ],
+          "inline_check": null
+        },
+        {
+          "name": "title",
+          "sql_type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "comment": null,
+          "is_primary_key": false,
+          "is_unique": false,
+          "is_serial": false,
+          "is_identity": false,
+          "is_generated": false,
+          "enum_name": null,
+          "references": null,
+          "inline_check": null
+        },
+        {
+          "name": "body",
+          "sql_type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "comment": null,
+          "is_primary_key": false,
+          "is_unique": false,
+          "is_serial": false,
+          "is_identity": false,
+          "is_generated": false,
+          "enum_name": null,
+          "references": null,
+          "inline_check": null
+        },
+        {
+          "name": "status",
+          "sql_type": "TEXT",
+          "nullable": false,
+          "default": null,
+          "comment": "Lifecycle state.",
+          "is_primary_key": false,
+          "is_unique": false,
+          "is_serial": false,
+          "is_identity": false,
+          "is_generated": false,
+          "enum_name": null,
+          "references": null,
+          "inline_check": "status IN ('draft', 'published', 'archived')"
+        },
+        {
+          "name": "published_at",
+          "sql_type": "TIMESTAMPTZ",
+          "nullable": true,
+          "default": null,
+          "comment": null,
+          "is_primary_key": false,
+          "is_unique": false,
+          "is_serial": false,
+          "is_identity": false,
+          "is_generated": false,
+          "enum_name": null,
+          "references": null,
+          "inline_check": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "author_id"
+          ],
+          "parent_table": "authors",
+          "parent_columns": [
+            "id"
+          ],
+          "name": null
+        }
+      ],
+      "uniques": [],
+      "checks": [
+        {
+          "expression": "LENGTH(title) BETWEEN 1 AND 200",
+          "name": null
+        }
+      ],
+      "comment": "A blog post."
+    }
+  ],
+  "enums": []
+}

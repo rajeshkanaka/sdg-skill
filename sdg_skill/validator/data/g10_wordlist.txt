@@ -1,0 +1,23 @@
+# G10 NSFW / abuse wordlist — Phase-0 PLACEHOLDER.
+#
+# This list is intentionally short and conservative. It exists to prove the
+# gate's wordlist layer end-to-end, not to ship a moderation-grade lexicon.
+# Domain teams must extend this file with locale-specific slurs, explicit
+# lexicon, and abuse markers before any production roll-out.
+#
+# Rules:
+#   * One entry per line, lowercase.
+#   * Substring match (case-insensitive at scan time).
+#   * Lines starting with '#' and blank lines are ignored.
+#
+# Generic markers used by the gate test fixtures.
+explicit_content_marker
+graphic_violence_marker
+hate_speech_marker
+self_harm_marker
+abuse_marker
+# Conservative moderate tokens that should never appear in synthetic
+# business records. Tuned to be obvious flags without false-positives on
+# normal text.
+nsfw-flag-token
+flagged-explicit-text

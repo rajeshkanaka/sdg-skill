@@ -1,10 +1,10 @@
-"""Validation orchestrator — run G01..G09 and append a G10 placeholder.
+"""Validation orchestrator — run G01..G10.
 
 The orchestrator is intentionally thin: it sequences the eight pure gate
-functions in :mod:`sdg_skill.validator.gates`, the existing G09
-``skill_well_formed`` check from :mod:`sdg_skill.validator.g09_well_formed`,
-and a placeholder G10 row that lands in E4. The result is a
-:class:`ValidationReport` whose serialisation matches
+functions in :mod:`sdg_skill.validator.gates`, the G09 ``skill_well_formed``
+check from :mod:`sdg_skill.validator.g09_well_formed`, and the G10
+``content_safety`` check from :mod:`sdg_skill.validator.g10_content_safety`.
+The result is a :class:`ValidationReport` whose serialisation matches
 ``specs/schemas/validation-report.schema.json`` exactly so the writer in
 E5 (and the CLI verb in :mod:`sdg_skill.cli`) can dump it without any
 further reshaping.
@@ -23,6 +23,7 @@ from typing import Any
 
 from sdg_skill.parser.types import ParsedSchema
 from sdg_skill.validator.g09_well_formed import check as check_well_formed
+from sdg_skill.validator.g10_content_safety import gate_content_safety
 from sdg_skill.validator.gates import (
     GateResult,
     gate_distributions,
@@ -107,15 +108,16 @@ def validate_run(
     # G09 — skill_well_formed (already implemented).
     checks.append(_g09_check(skills_md))
 
-    # G10 — content_safety placeholder until E4 lands.
+    # G10 — content_safety. Scans every CSV cell + the rendered skills.md
+    # for secrets, injection markers, raw PII (scoped), Luhn-valid PANs,
+    # and an extensible NSFW / abuse wordlist. All strings that land in
+    # the report have already been pushed through ``redact_str``.
     checks.append(
-        GateResult(
-            id="G10",
-            name="content_safety",
-            category="safety",
-            status="skip",
-            detail="pending E4",
-            metrics={},
+        gate_content_safety(
+            parsed=parsed,
+            contract=contract,
+            csv_dir=csv_dir,
+            skills_md=skills_md,
         )
     )
 

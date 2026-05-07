@@ -133,16 +133,33 @@ The README and getting-started already disclose this honestly: `compose=Works`, 
   - (deps: T19)
 - [x] **T21** Tests for `G09 skill_well_formed`. _(`tests/test_g09_well_formed.py`)_
 - [x] **T22** Implement `G09 skill_well_formed`. _(`sdg_skill/validator/g09_well_formed.py`)_
-- [ ] **T23** Tests for `G10 content_safety` — flags PII patterns, real-looking
-  API keys (`sk-…`, `AIza…`, `ghp_…`), NSFW token list, common injection
-  payloads (`<script>`, `'; DROP`, `${jndi:`).
+- [x] **T23** Tests for `G10 content_safety` — flags PII patterns, real-looking
+  API keys (`sk-…`, `AIza…`, `ghp_…`, `xoxb-…`, `AKIA…`), credit-card PANs
+  (Luhn-checked), email and phone shapes, NSFW token list, and common
+  injection payloads (`<script>`, `'; DROP`, `${jndi:`, `../../`, `{{ }}`).
+  Per-category fault matrix at `tests/fixtures/gates/fault_g10_*/`. (done
+  2026-05-07, AUTODRIVE-E4)
   - Acceptance: Synthetic positive + negative fixtures.
   - (deps: T20)
-- [ ] **T24** Implement `G10 content_safety` (regex bank + small wordlist).
+- [x] **T24** Implement `G10 content_safety` at
+  `sdg_skill/validator/g10_content_safety.py`. Three layers: a regex
+  bank for API keys (5 vendors), private-key markers, emails (column-
+  scoped), phones (E.164 + US), credit-card PANs (Luhn-validated),
+  XSS / SQLi / log4j / path-traversal / SSTI injection markers; a
+  conservative NSFW wordlist at `sdg_skill/validator/data/g10_wordlist.txt`;
+  and a Luhn helper. Hits go through `redact_str` before they enter the
+  report; raw API-key bytes never reach `validation_report.json`. The
+  hit list is capped at 50 with a `truncated` flag. (done 2026-05-07,
+  AUTODRIVE-E4)
   - (deps: T23)
-- [~] **T25** Wire `validation_report.json` writer.
-  - **Status:** `sdg-skill validate` already writes `validation_report.json` but the payload covers G09 only. Needs to be expanded to G01–G08 + G10 once those land, and validated against the (still-missing) `validation-report.schema.json` from T18.
-  - Acceptance: Report emitted by sample run validates clean.
+- [x] **T25** Wire `validation_report.json` writer. The
+  `sdg-skill validate` CLI verb runs the orchestrator (G01–G10),
+  schema-validates the report against `specs/schemas/validation-report.schema.json`
+  before writing, prints a one-line summary per check, and exits 0 on
+  pass / 2 on fail. (done 2026-05-07, AUTODRIVE-E3 + AUTODRIVE-E4)
+  - Acceptance: Positive fixture report exits 0; any fault fixture
+    exits 2; report file validates against the schema; redaction
+    applies to every emitted string.
   - (deps: T18, T20, T22, T24)
 
 ### Generator (LLM clients)

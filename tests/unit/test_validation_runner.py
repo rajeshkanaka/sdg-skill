@@ -70,7 +70,10 @@ def test_every_gate_id_is_present(report_dict: dict) -> None:
     assert ids == [f"G{n:02d}" for n in range(1, 11)]
 
 
-def test_g10_is_pending_e4(report_dict: dict) -> None:
+def test_g10_passes_on_positive_fixture(report_dict: dict) -> None:
     g10 = next(c for c in report_dict["checks"] if c["id"] == "G10")
-    assert g10["status"] == "skip"
-    assert "pending E4" in g10["detail"]
+    assert g10["status"] == "pass"
+    assert g10["category"] == "safety"
+    assert g10["name"] == "content_safety"
+    assert g10["metrics"]["category_counts"] == {}
+    assert g10["metrics"]["truncated"] is False

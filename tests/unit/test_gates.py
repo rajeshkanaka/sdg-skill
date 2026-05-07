@@ -4,11 +4,12 @@ Each fault fixture is a tiny perturbation of the positive fixture that
 trips exactly one gate. The matrix asserts:
 
 * The positive fixture: every applicable gate passes; G05/G06 skip
-  (no scope), G10 skips (pending E4).
+  (no scope). G10 also passes on the positive fixture.
 * Each fault fixture: the named gate fails, no other gate fails.
 
 The fixtures live under ``tests/fixtures/gates/`` so a future reviewer
-can hand-audit each row.
+can hand-audit each row. G10 has its own per-category fault matrix in
+``tests/unit/test_gate_g10.py``.
 """
 
 from __future__ import annotations
@@ -68,8 +69,8 @@ def test_fault_fixture_trips_exactly_its_gate(
         # G09 must always pass on the positive fixture's well-formed skills.md.
         statuses = {c.id: c.status for c in report.checks}
         assert statuses["G09"] == "pass", report
-        # G10 placeholder is always a skip until E4 lands.
-        assert statuses["G10"] == "skip"
+        # G10 passes on the positive fixture — no unsafe markers planted.
+        assert statuses["G10"] == "pass"
         # G05 and G06 scope-skip on the positive fixture.
         assert statuses["G05"] == "skip"
         assert statuses["G06"] == "skip"
