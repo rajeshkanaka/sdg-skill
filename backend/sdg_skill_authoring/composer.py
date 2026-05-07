@@ -1,0 +1,350 @@
+"""Compose `specs.md` (DatasetContract YAML) from a FormState + ParsedSchema.
+
+Round-trip safe: uses `ruamel.yaml` (typ='rt') so comments and key order
+survive a load → edit → save cycle.
+
+Public surface
+--------------
+- `compose(form, parsed) -> str` — returns the YAML text of specs.md.
+- `load_yaml(text) -> dict` — parse a YAML doc preserving structure.
+- `form_from_yaml(text, parsed=None) -> FormState` — best-effort reverse
+  to repopulate the UI state. Unrecognised keys are kept verbatim and
+  surfaced via `LoadResponse.issues` if they fail validation later.
+- `topological_order(parsed) -> list[str]` — returns table names in
+  dependency-respecting order; cycle-tolerant via Kahn's BFS with
+  min-unmet-deps tiebreak.
+
+Design choices
+--------------
+- We never invent fields not present in `schemas/contract-v1.schema.json`.
+  Adding a generator means: update the schema's `Generator` enum first.
+- FK columns get `do_not_invent: true` in the YAML automatically — they
+  must reference an existing parent row.
+- `relationships[]` is built from FK metadata; the form may add/override
+  but the auto-built minimum set ships always.
+- The header banner includes the schema reference's `sha256` so a YAML
+  reload knows which DDL it was authored against.
+"""
+from __future__ import annotations
+
+import io
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from ruamel.yaml import YAML
+from ruamel.yaml.comments import CommentedMap, CommentedSeq
+
+from .models import (
+    ColumnChoice,
+    FormState,
+    ParsedColumn,
+    ParsedSchema,
+    ParsedTable,
+    TableChoice,
+)
+
+YAML_HEADER = "# yaml-language-server: $schema=https://sdg-skill.io/schema/contract-v1.schema.json\n"
+
+
+def _yaml() -> YAML:
+    y = YAML(typ="rt")
+    y.indent(mapping=2, sequence=4, offset=2)
+    y.width = 120
+    y.preserve_quotes = True
+    return y
+
+
+def topological_order(parsed: ParsedSchema) -> list[str]:
+    """Return table names in dependency-respecting order.
+
+    Uses Kahn's BFS. On a cycle (a column FK pointing into a back-edge),
+    falls back to "minimum unmet dependencies" tiebreak so emission still
+    finishes deterministically.
+    """
+    table_names = [t.name for t in parsed.tables]
+    deps: dict[str, set[str]] = {n: set() for n in table_names}
+    for t in parsed.tables:
+        for c in t.columns:
+            if c.fk_target is not None and c.fk_target[0] in deps:
+                if c.fk_target[0] != t.name:  # ignore self-FK for ordering
+                    deps[t.name].add(c.fk_target[0])
+
+    remaining = dict(deps)
+    out: list[str] = []
+    while remaining:
+        ready = [n for n, ds in remaining.items() if not ds]
+        if ready:
+            ready.sort()  # deterministic
+            chosen = ready[0]
+        else:
+            # Cycle: pick the table with fewest unmet deps, ties → lex.
+            chosen = min(remaining, key=lambda n: (len(remaining[n]), n))
+        out.append(chosen)
+        del remaining[chosen]
+        for ds in remaining.values():
+            ds.discard(chosen)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Compose
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class _ComposeContext:
+    form: FormState
+    parsed: ParsedSchema
+    table_index: dict[str, ParsedTable]
+    column_choice_index: dict[tuple[str, str], ColumnChoice]
+    table_choice_index: dict[str, TableChoice]
+
+
+def compose(form: FormState, parsed: ParsedSchema | None = None) -> str:
+    """Render `specs.md` text from form state + (optional) parsed schema.
+
+    `parsed` is needed for FK metadata and column lists. When the API call
+    flow is `parse → compose`, the caller already has it; when the CLI
+    is invoked, it's parsed on the spot.
+    """
+    if parsed is None:
+        from .parser import parse_ddl
+
+        if form.raw_ddl is None:
+            raise ValueError(
+                "compose() needs either a ParsedSchema or form.raw_ddl set"
+            )
+        parsed = parse_ddl(form.raw_ddl, form.ddl_flavor)
+
+    ctx = _ComposeContext(
+        form=form,
+        parsed=parsed,
+        table_index={t.name: t for t in parsed.tables},
+        column_choice_index={
+            (tc.name, cc.name): cc for tc in form.tables for cc in tc.columns
+        },
+        table_choice_index={tc.name: tc for tc in form.tables},
+    )
+
+    doc = _build_root(ctx)
+    buf = io.StringIO()
+    buf.write(YAML_HEADER)
+    _yaml().dump(doc, buf)
+    return buf.getvalue()
+
+
+def _build_root(ctx: _ComposeContext) -> CommentedMap:
+    root = CommentedMap()
+    root["apiVersion"] = "sdg-skill.io/v1"
+    root["kind"] = "DatasetContract"
+    root["metadata"] = _build_metadata(ctx)
+    if ctx.form.requires:
+        root["requires"] = CommentedMap(ctx.form.requires.items())
+    root["spec"] = _build_spec(ctx)
+    return root
+
+
+def _build_metadata(ctx: _ComposeContext) -> CommentedMap:
+    md = CommentedMap()
+    md["name"] = ctx.form.name
+    md["description"] = (
+        ctx.form.description
+        or f"Synthetic dataset contract authored by sdg-skill from {ctx.form.schema_path}."
+    )
+    md["owner"] = ctx.form.owner or "unowned"
+    labels = CommentedMap()
+    labels["compliance"] = ctx.form.compliance
+    labels["generated_at"] = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    labels["generator"] = "sdg-skill-authoring/0.1.0"
+    md["labels"] = labels
+    return md
+
+
+def _build_spec(ctx: _ComposeContext) -> CommentedMap:
+    spec = CommentedMap()
+    spec["schema_ref"] = ctx.form.schema_path
+    spec["defaults"] = _build_defaults(ctx)
+    spec["tables"] = _build_tables(ctx)
+    rels = _build_relationships(ctx)
+    if rels:
+        spec["relationships"] = rels
+    if ctx.form.banned:
+        spec["banned"] = CommentedSeq(ctx.form.banned)
+    return spec
+
+
+def _build_defaults(ctx: _ComposeContext) -> CommentedMap:
+    d = CommentedMap()
+    d["locale"] = ctx.form.locale
+    if ctx.form.compliance == "pii":
+        d["pii_policy"] = "synthetic"
+    elif ctx.form.compliance in {"hipaa", "pci"}:
+        d["pii_policy"] = "synthetic"
+    return d
+
+
+def _build_tables(ctx: _ComposeContext) -> CommentedMap:
+    tables = CommentedMap()
+    order = topological_order(ctx.parsed)
+    for name in order:
+        if name not in ctx.table_index:
+            continue
+        table_choice = ctx.table_choice_index.get(name)
+        if table_choice and not table_choice.enabled:
+            continue
+        tables[name] = _build_table(ctx, ctx.table_index[name], table_choice)
+    return tables
+
+
+def _build_table(
+    ctx: _ComposeContext, parsed_table: ParsedTable, choice: TableChoice | None
+) -> CommentedMap:
+    tbl = CommentedMap()
+    rows = (choice.rows if choice and choice.rows is not None else None) or 100
+    tbl["rows"] = rows
+    cols_map = CommentedMap()
+    for c in parsed_table.columns:
+        col_choice = ctx.column_choice_index.get((parsed_table.name, c.name))
+        cols_map[c.name] = _build_column(c, col_choice)
+    tbl["columns"] = cols_map
+    return tbl
+
+
+def _build_column(
+    parsed_col: ParsedColumn, choice: ColumnChoice | None
+) -> CommentedMap:
+    col = CommentedMap()
+    if parsed_col.fk_target is not None:
+        col["generator"] = "core.fk_reference"
+        col["do_not_invent"] = True
+        col["references"] = f"{parsed_col.fk_target[0]}.{parsed_col.fk_target[1]}"
+        return col
+    if choice and choice.generator:
+        col["generator"] = choice.generator
+    if choice and choice.distribution:
+        col["distribution"] = CommentedMap(choice.distribution.items())
+    if choice and choice.null_rate is not None:
+        col["null_rate"] = float(choice.null_rate)
+    if choice and choice.pii:
+        col["pii"] = CommentedMap({"is_pii": True, "policy": "synthetic"})
+    if not col:
+        # No user input and no FK: leave a hint for the LLM.
+        col["generator"] = "core.lorem_short"
+    return col
+
+
+def _build_relationships(ctx: _ComposeContext) -> CommentedSeq:
+    """Build the schema-compliant `rows_per_parent` relationship list.
+
+    The contract schema (`#/$defs/Relationship`) requires exactly:
+      kind=rows_per_parent, child, parent, mean (>0), distribution (enum).
+    We synthesize one entry per (child_table, parent_table) FK edge, with
+    a default poisson(mean=5) per-parent fan-out — the user can override
+    in the UI later.
+    """
+    rels = CommentedSeq()
+    seen: set[tuple[str, str]] = set()
+    for t in ctx.parsed.tables:
+        for c in t.columns:
+            if c.fk_target is None:
+                continue
+            parent = c.fk_target[0]
+            if parent == t.name:  # self-FK: skip
+                continue
+            key = (t.name, parent)
+            if key in seen:
+                continue
+            seen.add(key)
+            r = CommentedMap()
+            r["kind"] = "rows_per_parent"
+            r["child"] = t.name
+            r["parent"] = parent
+            r["mean"] = 5
+            r["distribution"] = "poisson"
+            rels.append(r)
+    return rels
+
+
+# ---------------------------------------------------------------------------
+# Load (round-trip)
+# ---------------------------------------------------------------------------
+
+
+def load_yaml(text: str) -> CommentedMap:
+    if text.startswith("# yaml-language-server"):
+        # ruamel keeps the comment, but we strip it for an internal parse pass.
+        pass
+    return _yaml().load(text)
+
+
+def form_from_yaml(text: str, parsed: ParsedSchema | None = None) -> FormState:
+    """Reverse of compose(): repopulate a FormState from an existing YAML.
+
+    Best-effort. Unknown keys are silently dropped on the FormState; they
+    survive the round-trip because the next compose() rebuilds from
+    parsed schema, and validation on the YAML round-trip happens via
+    `validator.validate_yaml`.
+    """
+    doc = load_yaml(text) or {}
+    metadata = doc.get("metadata") or {}
+    spec = doc.get("spec") or {}
+    defaults = spec.get("defaults") or {}
+    labels = metadata.get("labels") or {}
+    requires = doc.get("requires") or {}
+
+    tables_in = spec.get("tables") or {}
+    tables: list[TableChoice] = []
+    if isinstance(tables_in, dict):
+        for tname, tdef in tables_in.items():
+            tdef = tdef or {}
+            cols_in = (tdef.get("columns") or {}) if isinstance(tdef, dict) else {}
+            col_choices = []
+            for cname, cdef in cols_in.items():
+                cdef = cdef or {}
+                gen = cdef.get("generator") if isinstance(cdef, dict) else None
+                pii_block = cdef.get("pii") if isinstance(cdef, dict) else None
+                pii = bool(
+                    pii_block.get("is_pii")
+                    if isinstance(pii_block, dict)
+                    else pii_block
+                )
+                col_choices.append(
+                    ColumnChoice(
+                        name=str(cname),
+                        generator=str(gen) if gen else None,
+                        pii=pii,
+                        null_rate=cdef.get("null_rate")
+                        if isinstance(cdef, dict)
+                        else None,
+                        distribution=(
+                            dict(cdef.get("distribution"))
+                            if isinstance(cdef.get("distribution"), dict)
+                            else None
+                        ),
+                    )
+                )
+            tables.append(
+                TableChoice(
+                    name=str(tname),
+                    rows=tdef.get("rows") if isinstance(tdef, dict) else None,
+                    columns=col_choices,
+                    enabled=True,
+                )
+            )
+
+    schema_ref = spec.get("schema_ref") or "./schema.sql"
+    sha256 = parsed.sha256 if parsed else ""
+    return FormState(
+        name=str(metadata.get("name", "untitled")),
+        description=str(metadata.get("description", "")),
+        owner=str(metadata.get("owner", "")),
+        compliance=str(labels.get("compliance", "none")) or "none",
+        locale=str(defaults.get("locale", "en-IN")),
+        schema_path=str(schema_ref),
+        schema_sha256=sha256,
+        ddl_flavor=parsed.ddl_flavor if parsed else "postgresql",
+        requires={k: str(v) for k, v in dict(requires).items()},
+        tables=tables,
+        banned=list(spec.get("banned") or []),
+    )

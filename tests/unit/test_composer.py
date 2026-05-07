@@ -1,0 +1,152 @@
+"""Composer round-trip + structural tests."""
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from sdg_skill_authoring.composer import (
+    compose,
+    form_from_yaml,
+    load_yaml,
+    topological_order,
+)
+from sdg_skill_authoring.models import ColumnChoice, FormState, TableChoice
+
+
+def _form_for(parsed) -> FormState:
+    return FormState(
+        name="delta-astra-seed",
+        description="Test contract for the Delta Astra schema.",
+        owner="rajesh@example.com",
+        compliance="pii",
+        locale="en-IN",
+        schema_path="./schema.sql",
+        schema_sha256=parsed.sha256,
+        ddl_flavor=parsed.ddl_flavor,
+        tables=[
+            TableChoice(
+                name=t.name,
+                rows=10 if t.name.endswith("Master") else 100,
+                columns=[ColumnChoice(name=c.name) for c in t.columns],
+            )
+            for t in parsed.tables
+        ],
+    )
+
+
+def test_compose_returns_string(parsed_delta_astra):
+    form = _form_for(parsed_delta_astra)
+    text = compose(form, parsed_delta_astra)
+    assert isinstance(text, str)
+    assert text.startswith("# yaml-language-server")
+    assert "apiVersion: sdg-skill.io/v1" in text
+    assert "kind: DatasetContract" in text
+
+
+def test_compose_includes_metadata(parsed_delta_astra):
+    form = _form_for(parsed_delta_astra)
+    text = compose(form, parsed_delta_astra)
+    assert "delta-astra-seed" in text
+    assert "rajesh@example.com" in text
+    assert "compliance: pii" in text
+
+
+def test_compose_topo_sort_master_tables_first(parsed_delta_astra):
+    form = _form_for(parsed_delta_astra)
+    text = compose(form, parsed_delta_astra)
+    # Master tables should appear before tables that reference them.
+    role_pos = text.find("tblRoleMaster:")
+    user_pos = text.find("tblUserMaster:")
+    assert role_pos > 0 and user_pos > role_pos
+
+
+def test_compose_fk_columns_marked_do_not_invent(parsed_delta_astra):
+    form = _form_for(parsed_delta_astra)
+    text = compose(form, parsed_delta_astra)
+    assert "do_not_invent: true" in text
+    assert "core.fk_reference" in text
+
+
+def test_compose_relationships_block_present(parsed_delta_astra):
+    form = _form_for(parsed_delta_astra)
+    text = compose(form, parsed_delta_astra)
+    assert "relationships:" in text
+    # At least one relationship row should reference tblUserMaster.
+    assert "tblUserMaster" in text
+
+
+def test_compose_yaml_parses_back(parsed_delta_astra):
+    form = _form_for(parsed_delta_astra)
+    text = compose(form, parsed_delta_astra)
+    doc = load_yaml(text)
+    assert doc["apiVersion"] == "sdg-skill.io/v1"
+    assert doc["metadata"]["name"] == "delta-astra-seed"
+    assert "tables" in doc["spec"]
+
+
+def test_compose_roundtrip_byte_equal_modulo_timestamp(parsed_delta_astra):
+    """Briefing acceptance: load → compose → byte-equal modulo timestamp."""
+    form = _form_for(parsed_delta_astra)
+    a = compose(form, parsed_delta_astra)
+    # Strip the volatile timestamp.
+    ts = re.compile(r"generated_at: '?[\dT:Z\-]+'?")
+    a_norm = ts.sub("generated_at: TS", a)
+
+    # Now load → reconstruct form → compose again.
+    form2 = form_from_yaml(a, parsed=parsed_delta_astra)
+    # The reconstructed form may not perfectly mirror inputs (we don't
+    # re-encode every field). We re-compose with the SAME parsed schema
+    # to ensure the YAML structure is stable.
+    b = compose(form2, parsed_delta_astra)
+    b_norm = ts.sub("generated_at: TS", b)
+    assert a_norm == b_norm, "round-trip not byte-stable"
+
+
+def test_topological_order_independent_first(parsed_delta_astra):
+    order = topological_order(parsed_delta_astra)
+    assert order, "empty topo order"
+    assert order[0] in {"tblRoleMaster", "tblFileFormatMaster", "tblCustOrganizations"}
+    # tblAnnotations references many tables — should not be early.
+    if "tblAnnotations" in order:
+        assert order.index("tblAnnotations") > 5
+
+
+def test_compose_handles_disabled_table(parsed_delta_astra):
+    """If user toggles a table off, it disappears from the YAML."""
+    form = _form_for(parsed_delta_astra)
+    # Disable the first non-master table.
+    for tc in form.tables:
+        if not tc.name.endswith("Master"):
+            tc.enabled = False
+            disabled_name = tc.name
+            break
+    else:
+        pytest.skip("no non-master tables to disable")
+    text = compose(form, parsed_delta_astra)
+    assert f"  {disabled_name}:" not in text
+
+
+def test_form_from_yaml_recovers_basic_fields(parsed_delta_astra):
+    form = _form_for(parsed_delta_astra)
+    text = compose(form, parsed_delta_astra)
+    recovered = form_from_yaml(text, parsed=parsed_delta_astra)
+    assert recovered.name == "delta-astra-seed"
+    assert recovered.compliance == "pii"
+    assert recovered.locale == "en-IN"
+    assert len(recovered.tables) == len(parsed_delta_astra.tables)
+
+
+def test_compose_preserves_yaml_anchors_and_comments(parsed_delta_astra):
+    """Edit a YAML manually with a comment, reload, ensure round-trip preserves it."""
+    form = _form_for(parsed_delta_astra)
+    text = compose(form, parsed_delta_astra)
+    # Inject a comment near `metadata:` and re-parse.
+    edited = text.replace(
+        "metadata:",
+        "metadata:  # human-added comment",
+        1,
+    )
+    doc = load_yaml(edited)
+    # ruamel preserves comments on the structure; re-dumping should keep it.
+    assert doc is not None

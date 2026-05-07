@@ -87,35 +87,35 @@ patterns:
   # ---------- People / PII ----------
   - name: email
     pattern: 'email|e_mail|^strEmail.*|^strUserEmail$'
-    generator: pii.email
+    generator: core.pii_email
     pii: true
     confidence: 0.97
     reason: Email address — PII.
 
   - name: phone
     pattern: 'phone|mobile|cell|contact_number|^strPhone.*|^strMobile.*'
-    generator: pii.phone_locale
+    generator: india.phone
     pii: true
     confidence: 0.95
     reason: Phone number — locale-aware. PII.
 
   - name: full_name
     pattern: '^full_name$|^display_name$|^strFullName$|^strDisplayName$|^strUserName$'
-    generator: pii.full_name
+    generator: core.full_name
     pii: true
     confidence: 0.92
     reason: Person's full name. PII.
 
   - name: first_name
     pattern: '^first_name$|^firstname$|^strFirstName$|^fname$|^given_name$'
-    generator: pii.first_name
+    generator: core.first_name
     pii: true
     confidence: 0.95
     reason: Given name. PII.
 
   - name: last_name
     pattern: '^last_name$|^lastname$|^strLastName$|^lname$|^surname$|^family_name$'
-    generator: pii.last_name
+    generator: core.last_name
     pii: true
     confidence: 0.95
     reason: Family name. PII.
@@ -123,28 +123,28 @@ patterns:
   # ---------- Addresses ----------
   - name: address_line
     pattern: '^address.*|^strAddress.*|^addr_line.*|^street$'
-    generator: pii.address_line
+    generator: core.address_line
     pii: true
     confidence: 0.9
     reason: Street address line. PII.
 
   - name: city
     pattern: '^city$|^strCity$|^town$'
-    generator: pii.city_locale
+    generator: india.city
     pii: false
     confidence: 0.95
     reason: City name (locale-aware).
 
   - name: country
     pattern: '^country$|^strCountry$|^country_code$'
-    generator: pii.country
+    generator: core.country
     pii: false
     confidence: 0.95
     reason: Country (ISO or name).
 
   - name: pincode_in
     pattern: 'pin_?code|^strPinCode$|^postal_code$|^zip$|^zipcode$'
-    generator: pii.postal_code_locale
+    generator: india.pin_code
     pii: false
     confidence: 0.92
     reason: Postal/PIN/ZIP code (locale-aware).
@@ -212,7 +212,7 @@ patterns:
 
   - name: title_name
     pattern: '^name$|^title$|^.*_name$|^str.*Name$|^label$'
-    generator: pii.full_name
+    generator: core.full_name
     pii: false
     confidence: 0.55
     reason: Generic name/title — lower confidence; could be person, project, or thing.
@@ -220,14 +220,14 @@ patterns:
   # ---------- Geo / spatial ----------
   - name: latitude
     pattern: '^latitude$|^lat$|.*_lat$'
-    generator: geo.latitude
+    generator: core.latitude
     pii: false
     confidence: 0.95
     reason: Latitude coordinate.
 
   - name: longitude
     pattern: '^longitude$|^lng$|^lon$|.*_lng$|.*_lon$'
-    generator: geo.longitude
+    generator: core.longitude
     pii: false
     confidence: 0.95
     reason: Longitude coordinate.
@@ -235,21 +235,21 @@ patterns:
   # ---------- India-specific ----------
   - name: pan
     pattern: '^pan$|^pan_number$|^strPan$'
-    generator: pii.in_pan
+    generator: india.pan
     pii: true
     confidence: 0.97
     reason: Indian PAN — 10-char ABCDE1234F. PII.
 
   - name: aadhaar
     pattern: '^aadhaar$|^aadhar$|^uidai$'
-    generator: pii.in_aadhaar
+    generator: india.aadhaar
     pii: true
     confidence: 0.97
     reason: Aadhaar number — PII (highly sensitive).
 
   - name: gstin
     pattern: '^gst(in)?$|^strGstin$'
-    generator: core.in_gstin
+    generator: india.gstin
     pii: false
     confidence: 0.95
     reason: GSTIN (15-char tax id).
@@ -257,14 +257,14 @@ patterns:
   # ---------- HIPAA hints ----------
   - name: mrn
     pattern: '^mrn$|^medical_record_number$|^patient_id$'
-    generator: pii.mrn
+    generator: medical.mrn
     pii: true
     confidence: 0.95
     reason: Medical Record Number — PHI/HIPAA.
 
   - name: npi
     pattern: '^npi$|^national_provider_id$'
-    generator: pii.npi
+    generator: medical.npi
     pii: false
     confidence: 0.95
     reason: National Provider Identifier (10 digits).

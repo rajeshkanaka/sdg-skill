@@ -49,3 +49,41 @@ def tmp_run_dir(tmp_path: Path) -> Iterator[Path]:
     run.mkdir()
     (run / "data").mkdir()
     yield run
+
+
+# ---------------------------------------------------------------------------
+# Authoring-tool fixtures (Phase A+) — see backend/sdg_skill_authoring/
+# ---------------------------------------------------------------------------
+
+DELTA_ASTRA_SCHEMA = REPO_ROOT / "examples" / "delta-astra" / "schema.sql"
+SCHEMAS_DIR = REPO_ROOT / "schemas"
+PATTERNS_FILE = REPO_ROOT / "patterns" / "column_patterns.yml"
+
+
+@pytest.fixture(scope="session")
+def delta_astra_ddl() -> str:
+    return DELTA_ASTRA_SCHEMA.read_text(encoding="utf-8")
+
+
+@pytest.fixture(scope="session")
+def parsed_delta_astra(delta_astra_ddl: str):
+    from sdg_skill_authoring.parser import parse_ddl
+
+    return parse_ddl(delta_astra_ddl)
+
+
+@pytest.fixture(scope="session")
+def contract_schema_path() -> Path:
+    return SCHEMAS_DIR / "contract-v1.schema.json"
+
+
+@pytest.fixture(scope="session")
+def patterns_path() -> Path:
+    return PATTERNS_FILE
+
+
+@pytest.fixture(scope="session")
+def pattern_matcher():
+    from sdg_skill_authoring.patterns import PatternMatcher
+
+    return PatternMatcher.from_yaml(PATTERNS_FILE)

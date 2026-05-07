@@ -191,7 +191,17 @@
         "values":      { "type": "array" },
         "pattern":     { "type": "string" },
         "shape":       { "type": "string", "description": "Free-form shape hint for core.json columns." },
-        "null_rate":   { "type": "number", "minimum": 0, "maximum": 1 }
+        "null_rate":   { "type": "number", "minimum": 0, "maximum": 1 },
+        "do_not_invent": { "type": "boolean", "description": "When true, the LLM must pick the value from a referenced source (FK or reference_data) rather than synthesize. Auto-set on FK columns by the composer." },
+        "references":    { "type": "string", "description": "FK target as 'tableName.columnName'. Auto-set by the composer from DDL FK metadata." },
+        "pii":           {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "is_pii": { "type": "boolean" },
+            "policy": { "enum": ["synthetic", "redacted", "none-allowed"] }
+          }
+        }
       }
     },
 
