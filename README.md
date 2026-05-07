@@ -1,6 +1,18 @@
+<div align="center">
+
 # sdg-skill
 
-`sdg-skill` reads `schema.sql` and an authored `specs.md` (YAML `DatasetContract`) and emits `skills.md` — a portable, versioned, hash-bound AI skill that any capable LLM (Vertex Gemini, Anthropic Claude, OpenAI, local Ollama) can follow to generate constraint-valid seed data. The deliverable is the *skill*, not the data.
+**Schema-aware synthetic data contracts. The deliverable is the *skill*, not the data.**
+
+Read `schema.sql` plus an authored `specs.md`. Compose `skills.md` — a portable, versioned, hash-bound AI skill that any capable LLM (Vertex Gemini, Anthropic Claude, OpenAI, Ollama) can follow to generate constraint-valid seed data.
+
+[![Status](https://img.shields.io/badge/status-Phase%200%20shipped-success)](./STATE.md)
+[![Contract](https://img.shields.io/badge/contract-sdg--skill.io%2Fv1-7b1fa2)](./docs/specs-template.md)
+[![Gates](https://img.shields.io/badge/validator%20gates-G01--G10-388e3c)](#validator-gates)
+[![Python](https://img.shields.io/badge/python-3.11%2B-1976d2)](./pyproject.toml)
+[![License](https://img.shields.io/badge/license-Proprietary-lightgrey)](./LICENSE)
+
+</div>
 
 The tool covers schema parsing, contract validation, prompt composition, output validation through ten release gates plus content safety, and provenance recording. The LLM performs the actual data generation; the validator decides whether a run is acceptable.
 
@@ -80,20 +92,32 @@ runs/<run-id>/
 
 ## Architecture
 
-```
-schema.sql ─┐
-            ├──▶ Composer ──▶ skills.md ──▶ Generator ──▶ CSVs ──▶ Validator
-specs.md ───┘     (Jinja2)     (versioned    (LLM client:           (G01–G10,
-                                skill)        Vertex / Claude /      pure Python)
-                                              OpenAI / Ollama /
-                                              FakeClient)
+```mermaid
+flowchart LR
+    A["schema.sql"]:::input --> C["Composer<br/><i>Jinja2</i>"]:::process
+    B["specs.md<br/><i>DatasetContract</i>"]:::input --> C
+    C --> D["skills.md<br/><i>versioned skill</i>"]:::artifact
+    D --> E["Generator<br/><i>LLM client</i>"]:::process
+    E --> F["CSVs<br/><i>per table</i>"]:::artifact
+    F --> G["Validator<br/><i>G01–G10</i>"]:::process
+
+    classDef input fill:#e3f2fd,stroke:#1976d2,color:#0d47a1
+    classDef process fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+    classDef artifact fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
 ```
 
-Phase 1 inserts a Reflector loop between Validator failure and Generator retry.
+Supported LLM clients: `vertex`, `anthropic`, `openai`, `ollama`, `fake`. Phase 1 inserts a Reflector loop between Validator failure and Generator retry.
 
 ---
 
 ## Validator gates
+
+A run is green iff every applicable gate passes. Any failed gate blocks the run.
+
+<details>
+<summary><strong>Full G01–G10 gate table</strong></summary>
+
+<br/>
 
 | ID  | Gate                    | Layer       | Catches                                          |
 |-----|-------------------------|-------------|--------------------------------------------------|
@@ -108,7 +132,7 @@ Phase 1 inserts a Reflector loop between Validator failure and Generator retry.
 | G09 | `skill_well_formed`     | structure   | malformed `skills.md` (frontmatter / sections)   |
 | G10 | `content_safety`        | safety      | PII, real API keys, NSFW, injection payloads     |
 
-A run is green iff every applicable gate passes. Any failed gate blocks the run.
+</details>
 
 ---
 
