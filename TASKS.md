@@ -106,10 +106,10 @@ The README and getting-started already disclose this honestly: `compose=Works`, 
 
 ### Validator (8 gates + G09 well-formed + G10 content-safety)
 
-- [ ] **T18** Lift JSON Schemas from sdg-poc: `validation-report.schema.json`,
+- [x] **T18** Lift JSON Schemas from sdg-poc: `validation-report.schema.json`,
   `manifest.schema.json`, `provenance.schema.json`. Place under `specs/schemas/`.
-  - **Status:** `specs/schemas/` directory is empty. Schemas not yet lifted.
-  - Acceptance: `python -c "import json; [json.load(open(p)) for p in ('specs/schemas/validation-report.schema.json','specs/schemas/manifest.schema.json','specs/schemas/provenance.schema.json')]"` exits 0.
+  - **Status:** Done. Three schemas authored under `specs/schemas/` with Draft 2020-12 + `additionalProperties: false`. Adapted to PLAN §6b gates (G01–G10, five categories) and PLAN §10 provenance fields (run id, source hashes, package and prompt-template versions, llm identity, token usage, USD cost, per-stage timings, gate summary). Sixteen new tests in `tests/unit/test_run_artifact_schemas.py`: load + self-validate against the meta-schema + positive fixture + negative fixture (one constraint violated each) + structural invariants for gate ids, categories, provenance fields, and manifest artefact kinds.
+  - Acceptance: `python -c "import json; [json.load(open(p)) for p in ('specs/schemas/validation-report.schema.json','specs/schemas/manifest.schema.json','specs/schemas/provenance.schema.json')]"` exits 0. Pytest collects 229 (was 213). (done 2026-05-07, AUTODRIVE-E1)
   - (deps: T06)
 - [ ] **T19** Tests for validator gates G01–G08 (per PLAN §6b). Fixture
   layout: `tests/fixtures/gates/{positive,fault_g01,fault_g02,...,fault_g08}/`

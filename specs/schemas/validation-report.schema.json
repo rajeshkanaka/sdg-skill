@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sdg-skill.example/schemas/validation-report.schema.json",
+  "title": "sdg-skill validation_report.json",
+  "description": "Per-run gate outcomes. Each item in checks[] corresponds to one of the ten gates G01..G10 defined in PLAN.md §6b. Produced by sdg_skill/io/validation_report.py and consumed by sdg-skill validate, the eval runner, and the offline replay rehearsal.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "passed",
+    "started_at_utc",
+    "finished_at_utc",
+    "summary",
+    "checks"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "description": "ISO-shaped run id with an 8-hex shortid suffix.",
+      "pattern": "^\\d{8}-\\d{6}Z-[0-9a-f]{8}$"
+    },
+    "passed": {
+      "type": "boolean",
+      "description": "True iff every applicable gate passed (skipped gates do not fail the run)."
+    },
+    "started_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "finished_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "summary": {
+      "$ref": "#/$defs/summary"
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 0,
+      "items": { "$ref": "#/$defs/check" }
+    }
+  },
+  "$defs": {
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pass", "fail", "skip", "total"],
+      "properties": {
+        "pass": { "type": "integer", "minimum": 0 },
+        "fail": { "type": "integer", "minimum": 0 },
+        "skip": { "type": "integer", "minimum": 0 },
+        "total": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "category", "status", "detail", "metrics"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable gate id per PLAN.md §6b. Never renumber.",
+          "enum": [
+            "G01",
+            "G02",
+            "G03",
+            "G04",
+            "G05",
+            "G06",
+            "G07",
+            "G08",
+            "G09",
+            "G10"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "enum": [
+            "row_counts",
+            "fk_orphans",
+            "uniques",
+            "enum_memberships",
+            "xor_parent_constraint",
+            "file_url_domain",
+            "distributions",
+            "null_rates",
+            "skill_well_formed",
+            "content_safety"
+          ]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["counts", "integrity", "statistics", "structure", "safety"]
+        },
+        "status": {
+          "type": "string",
+          "description": "pass = the gate ran and the data conformed; fail = the gate ran and at least one violation was found; skip = the gate is out of scope for this contract (e.g. xor_parent with no xor_parent relations declared).",
+          "enum": ["pass", "fail", "skip"]
+        },
+        "detail": {
+          "type": "string",
+          "description": "One-sentence human-readable result. Redaction must have already been applied."
+        },
+        "metrics": {
+          "type": "object",
+          "description": "Free-form metrics scoped to the gate. Schema-validated by the gate's own type at runtime."
+        }
+      }
+    }
+  }
+}

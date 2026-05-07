@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sdg-skill.example/schemas/manifest.schema.json",
+  "title": "sdg-skill manifest.json",
+  "description": "Per-run physical artefact inventory. Lists every file produced by a run, its kind, its sha256, and its size on disk. Produced by sdg_skill/io/manifest.py. The manifest answers what was produced; provenance.json answers how; validation_report.json answers whether it was correct.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "created_at_utc",
+    "schema_version",
+    "source_hashes",
+    "row_counts",
+    "artefacts"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "pattern": "^\\d{8}-\\d{6}Z-[0-9a-f]{8}$"
+    },
+    "created_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "schema_version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Manifest schema revision. Bumped when fields are added or removed in a non-backward-compatible way."
+    },
+    "source_hashes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_sha256", "spec_sha256", "skills_sha256"],
+      "properties": {
+        "schema_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "sha256 of the LF-normalised input DDL."
+        },
+        "spec_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "sha256 of the authored specs.md (DatasetContract YAML)."
+        },
+        "skills_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "sha256 of the composed skills.md."
+        }
+      }
+    },
+    "row_counts": {
+      "type": "object",
+      "description": "Per-table row count for every table the run produced data for.",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "artefacts": {
+      "type": "array",
+      "minItems": 0,
+      "items": { "$ref": "#/$defs/artefact" }
+    }
+  },
+  "$defs": {
+    "artefact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name", "path", "sha256", "bytes"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "One of the run-output classes. csv covers per-table data files; the others are run-level singletons.",
+          "enum": [
+            "skills",
+            "csv",
+            "manifest",
+            "provenance",
+            "validation_report",
+            "eval"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._-]+(\\.[A-Za-z0-9]+)?$",
+          "description": "Basename of the artefact file."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Path relative to runs/<run_id>/."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

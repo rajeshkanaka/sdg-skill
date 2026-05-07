@@ -217,7 +217,8 @@ A run is green only when every applicable gate passes.
 
 | Path | Purpose |
 |---|---|
-| `schemas/contract-v1.schema.json`   | The single source of truth. Adding a YAML field starts here. |
+| `schemas/contract-v1.schema.json`   | The single source of truth for the authored contract. Adding a YAML field starts here. |
+| `specs/schemas/`                    | Run-artefact JSON Schemas: `validation-report.schema.json`, `manifest.schema.json`, `provenance.schema.json`. Loaded by the run writers and by the offline replay rehearsal. |
 | `backend/sdg_skill_authoring/`      | FastAPI surface, parser, pattern matcher, composer, validator. |
 | `cli/sdg_skill_cli/`                | Typer + questionary wizard. Reuses the backend modules. |
 | `ui/`                               | React + Vite + Tailwind UI (pages: Upload, Tables, Review). |
