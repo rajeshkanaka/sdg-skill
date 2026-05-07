@@ -2,6 +2,14 @@
 
 # sdg-skill
 
+> 🆕 **Authoring tool added 2026-05-07.** A schema-aware web UI + CLI for
+> creating `specs.md` (DatasetContract) files. See **[docs/BUILD_REPORT.md](docs/BUILD_REPORT.md)**
+> for the full build summary, **[RESUME_AUTHORING.md](RESUME_AUTHORING.md)**
+> for resume-after-compact guidance, and **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**
+> for component-level overview. Quick start: `make authoring-test`.
+
+# sdg-skill
+
 **Schema-aware synthetic data contracts. The deliverable is the *skill*, not the data.**
 
 Read `schema.sql` plus an authored `specs.md`. Compose `skills.md` — a portable, versioned, hash-bound AI skill that any capable LLM (Vertex Gemini, Anthropic Claude, OpenAI, Ollama) can follow to generate constraint-valid seed data.
