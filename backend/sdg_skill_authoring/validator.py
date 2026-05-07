@@ -3,7 +3,11 @@
 Surface
 -------
 - `validate_doc(doc, schema_path) -> list[ValidationIssue]` for parsed YAML.
-- `validate_yaml(text, schema_path) -> (valid, issues)` for raw text.
+- `validate_yaml(text, schema_path, parsed=None) -> (valid, issues)` for raw text.
+- `verify_sha_match(doc, parsed) -> ValidationIssue | None` — surfaces a
+  semantic issue when the YAML's pinned schema_reference.sha256 disagrees
+  with the parsed-DDL sha256. Schema-level validation cannot catch this
+  because the SHA is opaque to JSON Schema.
 - Pretty error paths (JSON Pointer) so the UI can highlight the offending field.
 
 Note: ruamel.yaml types (CommentedMap, CommentedSeq) are subclasses of
@@ -52,8 +56,39 @@ def validate_doc(doc: dict[str, Any], schema_path: str | Path) -> list[Validatio
     return [_format_issue(e) for e in errors]
 
 
+def verify_sha_match(doc: dict[str, Any], parsed: Any) -> ValidationIssue | None:
+    """Return an issue if `spec.schema_reference.sha256` disagrees with `parsed.sha256`.
+
+    Returns None when:
+      - `parsed` is None (caller did not provide DDL parse output);
+      - the YAML uses the legacy `spec.schema_ref` string (no SHA pinned);
+      - the SHAs match exactly (case-insensitive lowercase compare).
+    """
+    if parsed is None:
+        return None
+    spec = (doc or {}).get("spec") or {}
+    ref = spec.get("schema_reference")
+    if not isinstance(ref, dict):
+        return None  # legacy schema_ref or absent — schema layer has flagged it
+    pinned = str(ref.get("sha256") or "").lower()
+    actual = str(getattr(parsed, "sha256", "") or "").lower()
+    if not pinned or not actual:
+        return None
+    if pinned == actual:
+        return None
+    return ValidationIssue(
+        path="/spec/schema_reference/sha256",
+        message=(
+            f"pinned sha256 {pinned[:12]}… disagrees with parsed DDL sha256 "
+            f"{actual[:12]}…; the DDL has changed since the contract was "
+            f"authored, or the pin is wrong."
+        ),
+        code="sha_mismatch",
+    )
+
+
 def validate_yaml(
-    text: str, schema_path: str | Path
+    text: str, schema_path: str | Path, parsed: Any | None = None
 ) -> tuple[bool, list[ValidationIssue]]:
     yaml_loader = YAML(typ="safe")
     try:
@@ -69,4 +104,7 @@ def validate_yaml(
             ValidationIssue(path="", message="empty document", code="empty_document")
         ]
     issues = validate_doc(doc, schema_path)
+    sha_issue = verify_sha_match(doc, parsed)
+    if sha_issue is not None:
+        issues.append(sha_issue)
     return (len(issues) == 0), issues

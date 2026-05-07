@@ -30,7 +30,10 @@ export function ReviewPage() {
   async function runValidate() {
     setValidating(true);
     try {
-      const r = await api.validate(yamlPreview);
+      const r = await api.validate(yamlPreview, {
+        raw_ddl: form.raw_ddl ?? null,
+        ddl_flavor: form.ddl_flavor ?? null,
+      });
       setIssues(r.issues);
       setValid(r.valid);
       setToast({

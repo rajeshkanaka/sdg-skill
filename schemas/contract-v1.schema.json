@@ -67,15 +67,34 @@
     "Spec": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_ref", "tables"],
+      "required": ["tables"],
+      "oneOf": [
+        { "required": ["schema_reference"] },
+        { "required": ["schema_ref"] }
+      ],
       "properties": {
-        "schema_ref":      { "type": "string", "description": "Relative path to the DDL." },
-        "defaults":        { "$ref": "#/$defs/Defaults" },
-        "reference_data":  { "$ref": "#/$defs/ReferenceData" },
-        "tables":          { "$ref": "#/$defs/Tables" },
-        "relationships":   { "type": "array", "items": { "$ref": "#/$defs/Relationship" } },
-        "validators":      { "type": "array", "items": { "$ref": "#/$defs/Validator" } },
-        "banned":          { "type": "array", "items": { "type": "string" }, "description": "Hard 'do not invent' English bullets surfaced verbatim to the LLM." }
+        "schema_ref":       { "type": "string", "description": "Legacy alias for spec.schema_reference.path. Accepted for backward compat; new files emit schema_reference." },
+        "schema_reference": { "$ref": "#/$defs/SchemaReference" },
+        "defaults":         { "$ref": "#/$defs/Defaults" },
+        "reference_data":   { "$ref": "#/$defs/ReferenceData" },
+        "tables":           { "$ref": "#/$defs/Tables" },
+        "relationships":    { "type": "array", "items": { "$ref": "#/$defs/Relationship" } },
+        "validators":       { "type": "array", "items": { "$ref": "#/$defs/Validator" } },
+        "banned":           { "type": "array", "items": { "type": "string" }, "description": "Hard 'do not invent' English bullets surfaced verbatim to the LLM." }
+      }
+    },
+
+    "SchemaReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "ddl_flavor"],
+      "description": "Pinned reference to the DDL the contract was authored against. The composer writes this; the validator refuses to accept a YAML whose pinned sha256 disagrees with the parsed-DDL sha256.",
+      "properties": {
+        "path":        { "type": "string", "description": "Relative path to the DDL." },
+        "sha256":      { "type": "string", "pattern": "^[a-f0-9]{64}$", "description": "Lowercase 64-hex SHA-256 of the parsed DDL bytes." },
+        "ddl_flavor":  { "enum": ["postgresql", "mysql", "sqlserver", "oracle", "ansi"], "description": "DDL dialect — drives sqlglot parser dialect selection." },
+        "ddl_version": { "type": "string", "description": "Optional vendor version (e.g. 'PostgreSQL 16.1')." },
+        "pinned_at":   { "type": "string", "format": "date-time", "description": "Optional ISO-8601 timestamp of when the pin was created." }
       }
     },
 

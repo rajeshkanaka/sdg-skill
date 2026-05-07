@@ -128,6 +128,8 @@ class FormState(BaseModel):
     schema_path: str = "./schema.sql"
     schema_sha256: str
     ddl_flavor: DDLFlavor = "postgresql"
+    schema_pinned_at: str | None = None
+    schema_ddl_version: str | None = None
     requires: dict[str, str] = Field(default_factory=lambda: {"india": "^1.0.0"})
     tables: list[TableChoice] = Field(default_factory=list)
     banned: list[str] = Field(default_factory=list)
@@ -142,6 +144,8 @@ class ValidationIssue(BaseModel):
 
 class ValidateRequest(BaseModel):
     yaml_text: str
+    raw_ddl: str | None = None  # optional; enables semantic SHA-mismatch check
+    ddl_flavor: DDLFlavor | None = None
 
 
 class ValidateResponse(BaseModel):

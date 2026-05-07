@@ -12,7 +12,7 @@ from sdg_skill_authoring.validator import validate_doc, validate_yaml
 
 
 def _minimum_valid_doc(schema_path) -> dict:
-    """A minimal doc that should pass schema."""
+    """A minimal doc that should pass schema (new schema_reference shape)."""
     return {
         "apiVersion": "sdg-skill.io/v1",
         "kind": "DatasetContract",
@@ -22,7 +22,11 @@ def _minimum_valid_doc(schema_path) -> dict:
             "owner": "rajesh@example.com",
         },
         "spec": {
-            "schema_ref": "./schema.sql",
+            "schema_reference": {
+                "path": "./schema.sql",
+                "sha256": "a" * 64,
+                "ddl_flavor": "postgresql",
+            },
             "tables": {
                 "tblFoo": {
                     "rows": 10,

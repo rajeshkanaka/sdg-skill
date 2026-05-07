@@ -46,6 +46,15 @@ from .models import (
 
 YAML_HEADER = "# yaml-language-server: $schema=https://sdg-skill.io/schema/contract-v1.schema.json\n"
 
+# DDL flavors the SchemaReference enum accepts. "sqlite" and "unknown" — both
+# tracked by the parser/UI for completeness — fall back to "ansi" in the
+# pinned reference so the contract still validates.
+_SCHEMA_REF_FLAVORS = {"postgresql", "mysql", "sqlserver", "oracle", "ansi"}
+
+
+def _ref_flavor(parser_flavor: str) -> str:
+    return parser_flavor if parser_flavor in _SCHEMA_REF_FLAVORS else "ansi"
+
 
 def _yaml() -> YAML:
     y = YAML(typ="rt")
@@ -163,7 +172,7 @@ def _build_metadata(ctx: _ComposeContext) -> CommentedMap:
 
 def _build_spec(ctx: _ComposeContext) -> CommentedMap:
     spec = CommentedMap()
-    spec["schema_ref"] = ctx.form.schema_path
+    spec["schema_reference"] = _build_schema_reference(ctx)
     spec["defaults"] = _build_defaults(ctx)
     spec["tables"] = _build_tables(ctx)
     rels = _build_relationships(ctx)
@@ -172,6 +181,18 @@ def _build_spec(ctx: _ComposeContext) -> CommentedMap:
     if ctx.form.banned:
         spec["banned"] = CommentedSeq(ctx.form.banned)
     return spec
+
+
+def _build_schema_reference(ctx: _ComposeContext) -> CommentedMap:
+    sr = CommentedMap()
+    sr["path"] = ctx.form.schema_path
+    sr["sha256"] = ctx.form.schema_sha256 or ctx.parsed.sha256
+    sr["ddl_flavor"] = _ref_flavor(ctx.form.ddl_flavor or ctx.parsed.ddl_flavor)
+    if ctx.form.schema_ddl_version:
+        sr["ddl_version"] = ctx.form.schema_ddl_version
+    if ctx.form.schema_pinned_at:
+        sr["pinned_at"] = ctx.form.schema_pinned_at
+    return sr
 
 
 def _build_defaults(ctx: _ComposeContext) -> CommentedMap:
@@ -333,17 +354,34 @@ def form_from_yaml(text: str, parsed: ParsedSchema | None = None) -> FormState:
                 )
             )
 
-    schema_ref = spec.get("schema_ref") or "./schema.sql"
-    sha256 = parsed.sha256 if parsed else ""
+    # Read pinned reference; fall back to legacy `schema_ref` string.
+    schema_reference = spec.get("schema_reference")
+    if isinstance(schema_reference, dict):
+        schema_path = str(schema_reference.get("path") or "./schema.sql")
+        ref_sha256 = str(schema_reference.get("sha256") or "")
+        ref_flavor = str(schema_reference.get("ddl_flavor") or "")
+        ddl_version = schema_reference.get("ddl_version")
+        pinned_at = schema_reference.get("pinned_at")
+    else:
+        schema_path = str(spec.get("schema_ref") or "./schema.sql")
+        ref_sha256 = ""
+        ref_flavor = ""
+        ddl_version = None
+        pinned_at = None
+
+    sha256 = ref_sha256 or (parsed.sha256 if parsed else "")
+    flavor = ref_flavor or (parsed.ddl_flavor if parsed else "postgresql")
     return FormState(
         name=str(metadata.get("name", "untitled")),
         description=str(metadata.get("description", "")),
         owner=str(metadata.get("owner", "")),
         compliance=str(labels.get("compliance", "none")) or "none",
         locale=str(defaults.get("locale", "en-IN")),
-        schema_path=str(schema_ref),
+        schema_path=schema_path,
         schema_sha256=sha256,
-        ddl_flavor=parsed.ddl_flavor if parsed else "postgresql",
+        ddl_flavor=flavor,
+        schema_pinned_at=str(pinned_at) if pinned_at else None,
+        schema_ddl_version=str(ddl_version) if ddl_version else None,
         requires={k: str(v) for k, v in dict(requires).items()},
         tables=tables,
         banned=list(spec.get("banned") or []),

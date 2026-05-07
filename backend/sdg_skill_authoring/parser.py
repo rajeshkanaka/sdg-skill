@@ -62,7 +62,13 @@ def parse_ddl(ddl: str, flavor: DDLFlavor | None = None) -> ParsedSchema:
 
     Never raises on a single bad statement — parser warnings collect on
     the result.
+
+    Newlines are normalized to LF before the SHA is computed so that the
+    `/parse` (multipart, browser-CRLF-normalized) and `/validate`
+    (raw JSON) endpoints agree on the canonical pin.
     """
+    # Canonical newline form — see docstring.
+    ddl = ddl.replace("\r\n", "\n").replace("\r", "\n")
     detected = flavor or detect_flavor(ddl)
     dialect = detected if detected not in {"unknown"} else "postgres"
     if dialect == "postgresql":

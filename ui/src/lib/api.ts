@@ -49,12 +49,19 @@ export const api = {
     );
   },
 
-  async validate(yaml_text: string): Promise<ValidateResponse> {
+  async validate(
+    yaml_text: string,
+    opts?: { raw_ddl?: string | null; ddl_flavor?: string | null }
+  ): Promise<ValidateResponse> {
     return jsonOrThrow(
       await fetch(`${BASE}/validate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ yaml_text }),
+        body: JSON.stringify({
+          yaml_text,
+          raw_ddl: opts?.raw_ddl ?? null,
+          ddl_flavor: opts?.ddl_flavor ?? null,
+        }),
       })
     );
   },

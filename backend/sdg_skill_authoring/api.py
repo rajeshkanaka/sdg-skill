@@ -124,7 +124,16 @@ def create_app() -> FastAPI:
 
     @app.post("/validate", response_model=ValidateResponse)
     def validate_endpoint(req: ValidateRequest) -> ValidateResponse:
-        valid, issues = validate_yaml(req.yaml_text, _SCHEMA_PATH)
+        parsed = None
+        if req.raw_ddl:
+            try:
+                parsed = parse_ddl(req.raw_ddl, req.ddl_flavor)
+            except Exception:
+                # Parser failures shouldn't mask schema-level issues. The UI
+                # already surfaces parser warnings on /parse; here we just
+                # skip the semantic SHA check.
+                parsed = None
+        valid, issues = validate_yaml(req.yaml_text, _SCHEMA_PATH, parsed=parsed)
         return ValidateResponse(valid=valid, issues=issues)
 
     @app.post("/load", response_model=LoadResponse)
