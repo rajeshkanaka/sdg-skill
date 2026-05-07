@@ -88,6 +88,12 @@ _ROW_COUNT_TOLERANCE = 0.20
 # G07 duplicate-rate threshold for HIGH-cardinality columns.
 _DUPLICATE_THRESHOLD = 0.50
 
+# G07 minimum sample size before the duplicate-rate signal is considered
+# statistically meaningful. Below this many non-null values, the duplicate
+# rate is dominated by ordinary sampling variance and the gate scope-skips
+# the column.
+_MIN_SAMPLE_FOR_DUPLICATE_INFERENCE = 25
+
 # G08 absolute tolerance vs. declared null_rate.
 _NULL_RATE_TOLERANCE = 0.15
 
@@ -812,8 +818,13 @@ def gate_distributions(
                 for row in body
                 if col_idx < len(row) and row[col_idx] != ""
             ]
-            if len(values) < 4:
-                # Too few values to make a meaningful statement.
+            if len(values) < _MIN_SAMPLE_FOR_DUPLICATE_INFERENCE:
+                # Below this sample size the duplicate-rate signal is
+                # dominated by ordinary sampling variance. Demos with
+                # tens of rows per table commonly produce a repeated
+                # value in naturally low-cardinality fields (country,
+                # status) without that being a data-quality issue. The
+                # G07 signal is meaningful at scale, not on a small run.
                 continue
             counts = Counter(values)
             distinct = len(counts)

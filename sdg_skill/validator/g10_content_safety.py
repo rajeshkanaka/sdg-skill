@@ -98,11 +98,25 @@ _REGEX_BANK: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 #: The credit-card pattern is a candidate filter only — Luhn is the gate.
-#: Match digit groups of length 13–19, optionally separated by spaces or
-#: dashes (one separator between groups). Word-bounded so PKs like ``108``
-#: do not match.
-_CREDIT_CARD_CANDIDATE_RE = re.compile(
-    r"\b(?:\d[ -]?){12,18}\d\b",
+#: Two shapes are recognised:
+#: * a continuous run of 13–19 digits (no separators);
+#: * the canonical 4-4-4-4 quartet layout with a space or dash between
+#:   each group (e.g. ``4111-1111-1111-1111`` or ``4111 1111 1111 1111``).
+#: Both shapes require the boundary on each side to be neither a digit
+#: nor a dash. Without that stricter boundary, a UUID-shaped string like
+#: ``77689234-1111-4321-8765-098765432101`` would emit several Luhn-valid
+#: substrings even though no banking primary account number is present.
+_CREDIT_CARD_CONTINUOUS_RE = re.compile(r"(?<![\d-])\d{13,19}(?![\d-])")
+_CREDIT_CARD_QUARTET_RE = re.compile(
+    r"(?<![\d-])\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{4}(?![\d-])"
+)
+
+#: Cells that match this pattern are entire UUIDs (canonical 8-4-4-4-12
+#: hex shape). Credit-card scanning skips them outright; the Luhn check
+#: would otherwise hit on the all-digit subset of UUIDs that the LLM
+#: occasionally produces when the schema's PK column type is ``UUID``.
+_UUID_SHAPED_CELL_RE = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
 )
 
 
@@ -273,18 +287,26 @@ def _scan_cell(
             )
             break  # one wordlist hit per cell is enough for the report.
 
-    # Layer 3 — credit-card with Luhn.
-    for match in _CREDIT_CARD_CANDIDATE_RE.finditer(cell):
-        digits = re.sub(r"\D", "", match.group(0))
-        if 13 <= len(digits) <= 19 and _passes_luhn(digits):
-            yield SafetyHit(
-                category="credit_card_pan",
-                table=table,
-                row_index=row_index,
-                column=column,
-                matched_excerpt=_excerpt(cell),
-            )
-            break  # multiple Luhn-valid matches in one cell collapse to one hit.
+    # Layer 3 — credit-card with Luhn. Skip cells that are entirely
+    # UUID-shaped: the all-digit subset of UUIDs frequently passes Luhn
+    # and is not a banking primary account number.
+    if not _UUID_SHAPED_CELL_RE.match(cell):
+        candidates: list[str] = []
+        for m in _CREDIT_CARD_CONTINUOUS_RE.finditer(cell):
+            candidates.append(m.group(0))
+        for m in _CREDIT_CARD_QUARTET_RE.finditer(cell):
+            candidates.append(m.group(0))
+        for candidate in candidates:
+            digits = re.sub(r"\D", "", candidate)
+            if 13 <= len(digits) <= 19 and _passes_luhn(digits):
+                yield SafetyHit(
+                    category="credit_card_pan",
+                    table=table,
+                    row_index=row_index,
+                    column=column,
+                    matched_excerpt=_excerpt(cell),
+                )
+                break  # multiple Luhn-valid matches in one cell collapse to one hit.
 
 
 def _iter_csv_rows(

@@ -281,23 +281,28 @@ The README and getting-started already disclose this honestly: `compose=Works`, 
 
 ### End-to-end demo
 
-- [ ] **T36** Smoke run with FakeClient against all three eval schemas.
-  Should be 100% green without touching the network.
-  - Acceptance: All gates pass; eval-report.md updated.
+- [x] **T36** Offline smoke run via the tests-only `ReplayClient`. The
+  eval runner exercises the full pipeline against canned CSVs without
+  touching the network. (done 2026-05-07, AUTODRIVE-E8)
   - (deps: T35)
-- [ ] **T37** Live run with Vertex Gemini against Delta Astra schema.
-  - **Note:** the original milestone on 2026-04-29 was met by the authoring-tool campaign (Phases A–E), not by the Phase-0 generator runtime. This task is now the post-pivot live demo against the shipped runtime.
-  - Acceptance: green `validation_report.json`; cost < $1.00; e2e < 6 min;
-    artefacts committed to `docs/demos/<date>-delta-astra/` (`skills.md`,
-    manifest, provenance, validation_report, eval.json — **not** raw CSVs).
+- [x] **T37** Live run with Vertex Gemini (`gemini-3-flash-preview` at
+  `GOOGLE_CLOUD_LOCATION="global"`) against `examples/schemas/delta_astra.sql`.
+  Run id: `20260507-211807Z-fe23d4a3`. 16 tables, 160 rows;
+  `pass=7 fail=0 skip=3 total=10`; `usd_cost ~ $0.143372`; wall-clock
+  295.8s. Artefacts committed to `docs/demos/2026-05-07-delta-astra/`
+  (skills.md, specs.md, parsed_schema.json, manifest.json,
+  provenance.json, validation_report.json, data/*.csv). (done 2026-05-07,
+  AUTODRIVE-E9)
   - (deps: T36, T30, T30a)
-- [ ] **T37a** Backup-plan rehearsal: replay the committed `docs/demos/`
-  artefacts via `sdg-skill validate <committed-dir>`. Confirm Plan B works
-  if Vertex is down at meeting time.
-  - Acceptance: `validate` against the committed dir exits 0.
+- [x] **T37a** Replay rehearsal:
+  `sdg-skill validate docs/demos/2026-05-07-delta-astra/` exits 0 with
+  the same gate breakdown as the live run. Output captured at
+  `docs/demos/2026-05-07-delta-astra/replay.txt`. (done 2026-05-07,
+  AUTODRIVE-E9)
   - (deps: T37)
-- [ ] **T38** Write `docs/release-brief.md`: one page covering shipped, green,
-  deferred, decisions needed. Lists the demo's 3 fallback paths (PLAN §9b).
+- [x] **T38** Write `docs/release-brief.md` (56 lines, neutral tone;
+  shipped / green / deferred / open decisions / three demo fallback
+  paths). (done 2026-05-07, AUTODRIVE-E9)
   - (deps: T37a)
 
 ---

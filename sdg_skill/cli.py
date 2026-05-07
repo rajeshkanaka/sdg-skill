@@ -746,19 +746,34 @@ def validate(  # noqa: A001 — shadows builtin intentionally; this is a CLI ver
 
     skills_md = skills_path.read_text(encoding="utf-8")
 
-    # The validation-report schema pins run_id to a YYYYMMDD-HHMMSSZ-<8 hex>
-    # pattern. The run_dir is conventionally named that way; if it isn't,
-    # fail loud rather than fabricate a value that won't survive the schema check.
+    # The validation-report schema pins run_id to YYYYMMDD-HHMMSSZ-<8 hex>.
+    # The run_dir is conventionally named that way; the offline replay
+    # path keeps human-readable directory names like
+    # ``2026-05-07-delta-astra/``, so when the directory name does not
+    # match the pattern the run_id is read from the existing manifest
+    # instead. If neither source produces a valid id, fail loud rather
+    # than fabricate one that would not survive the schema check.
     from sdg_skill.io.run_id import is_valid as _is_valid_run_id
 
     run_id = run_dir.resolve().name
     if not _is_valid_run_id(run_id):
-        err.print(
-            f"[red]error:[/red] run directory name {run_id!r} is not a valid run id "
-            "(expected YYYYMMDD-HHMMSSZ-<8 hex>). Either rename the directory or "
-            "re-run sdg-skill compose to create one with a fresh run id."
-        )
-        raise typer.Exit(code=2)
+        manifest_file = run_dir / "manifest.json"
+        if manifest_file.exists():
+            try:
+                manifest_doc = json.loads(manifest_file.read_text(encoding="utf-8"))
+                run_id_candidate = manifest_doc.get("run_id", "")
+                if _is_valid_run_id(run_id_candidate):
+                    run_id = run_id_candidate
+            except json.JSONDecodeError:
+                pass
+        if not _is_valid_run_id(run_id):
+            err.print(
+                f"[red]error:[/red] cannot derive a valid run id from "
+                f"{run_dir.resolve().name!r} or {manifest_file.name}. "
+                "Either rename the directory to YYYYMMDD-HHMMSSZ-<8 hex> "
+                "or restore the manifest.json that holds it."
+            )
+            raise typer.Exit(code=2)
 
     report = _validate_run(
         run_dir=run_dir,
