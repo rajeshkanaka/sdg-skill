@@ -153,18 +153,31 @@ The README and getting-started already disclose this honestly: `compose=Works`, 
   CSV fence parser + FK pool propagation).
   - **Status:** Missing — this is the module behind the `generate` stub at `sdg_skill/cli.py:191`.
   - (deps: T28)
-- [ ] **T30** Implement `sdg_skill/generator/llm_clients/vertex.py` using
-  `google-genai`. Mandatory: `temperature=0`, per-call timeout (30s),
-  exponential backoff retry (max 3, jitter), records `model_version` and
-  `usage_metadata` (input/output/total tokens).
-  - Acceptance: `python -m sdg_skill.generator.llm_clients.vertex --probe`
-    returns a non-empty completion (gated on `GOOGLE_CLOUD_PROJECT` env).
+- [x] **T30** Implement `sdg_skill/generator/llm_clients/vertex.py` using
+  `google-genai`. Mandatory: `temperature=0`, `top_p=0.95`, per-call
+  timeout (30s), exponential backoff retry (max 3, jitter), records
+  `model_version` and `usage_metadata` (input/output/total tokens with
+  thinking tokens summed into output per ADR-014).
+  - **Status:** Done. `LLMClient` Protocol + `UsageMetadata` +
+    `CompletionResult` live in `sdg_skill/generator/llm_clients/__init__.py`.
+    `VertexClient` defaults to `gemini-3-flash-preview` and enforces
+    `GOOGLE_CLOUD_LOCATION="global"` (the preview model is not published
+    to regional endpoints; see ADR-014). Live probe at the global
+    endpoint returns `text="ready"`, `model_version="gemini-3-flash-preview"`,
+    visible candidate + thinking tokens, latency under 11s.
+  - Acceptance: `SDG_SKILL_RUN_NETWORK_TESTS=1 pytest tests/unit/test_vertex_client.py` exits 0 with the four `GOOGLE_*` env vars exported. (done 2026-05-07, AUTODRIVE-E7)
   - (deps: T29)
-- [ ] **T30a** Implement `sdg_skill/generator/pricing.py` — per-token USD
-  pricing constants (Vertex Gemini Flash 2.5 input / output) + a
-  `usd_cost(usage_metadata, model)` helper. Marked `approximate: true`.
-  - Acceptance: Unit test asserts cost for a known token count matches
-    hand-calculated value to 4 decimals.
+- [x] **T30a** Implement `sdg_skill/generator/pricing.py` — per-token USD
+  pricing constants + a `usd_cost(usage_metadata, model)` helper. Marked
+  approximate via `provenance.llm.usd_cost_approximate=true`.
+  - **Status:** Done. `PRICING` covers `gemini-3-flash-preview` (preview
+    rates mirror 2.5-flash until Google publishes a public list price)
+    and `gemini-2.5-flash` (GA fallback). `usd_cost` returns `Decimal`
+    quantized to six decimal places; unknown models raise
+    `UnknownPricingError` (fail loud).
+  - Acceptance: hand-calculated reference row passes to six decimal
+    places; zero-token row returns `Decimal("0.000000")`; unknown model
+    raises typed error. (done 2026-05-07, AUTODRIVE-E7)
   - (deps: T30)
 
 ### Manifest + provenance

@@ -309,6 +309,60 @@ raw JSON repost of the same DDL collapse to the same cache slot.
 
 ---
 
+## ADR-014: Lock Vertex provider default to `gemini-3-flash-preview` at `GOOGLE_CLOUD_LOCATION="global"`
+
+**Date:** 2026-05-07
+**Status:** Accepted
+
+### Context
+
+The AUTODRIVE-ESSENTIALS plan named `gemini-3-flash-preview` as the
+Phase-0 default. The first live probe against Vertex with
+`GOOGLE_CLOUD_LOCATION="us-central1"` for project `adktalentpulse360`
+returned `404 Not Found` for that model id; an interim ADR draft
+proposed falling back to `gemini-2.5-flash`. A second probe against
+the same project with `GOOGLE_CLOUD_LOCATION="global"` succeeded:
+`text="ready"`, `prompt_token_count=7`, `candidates_token_count=1`,
+`thoughts_token_count=21`, `total_token_count=29`,
+`model_version="gemini-3-flash-preview"`. The 404 was therefore not a
+project-access gate but a region-publication fact: the preview model
+is exposed only at the global Vertex endpoint.
+
+### Decision
+
+The Vertex client default is `gemini-3-flash-preview` with
+`temperature=0.0` and `top_p=0.95`. The default is owned by
+`sdg_skill.generator.llm_clients.vertex.VertexClient.__init__`. The
+constructor enforces a defence-in-depth check: when the model id
+starts with `gemini-3-`, `GOOGLE_CLOUD_LOCATION` must be `global`.
+Any other location raises `MissingVertexEnvError` at construction so
+the misconfiguration cannot silently surface as a 404 mid-run.
+
+The pricing module retains an entry for `gemini-2.5-flash` as a
+documented fallback for sites that want the GA model. The
+`gemini-3-flash-preview` entry mirrors the 2.5-flash rates because
+Google has not yet published a public list price for the preview
+model; the value is marked approximate via
+`provenance.llm.usd_cost_approximate=true`. Output-token pricing on
+both models bills thinking tokens together with visible candidate
+tokens, so `UsageMetadata.output_tokens` is the sum of the two.
+
+### Consequences
+
+- Every Phase-0 demo run is reproducible against a single model id at
+  a single endpoint (`global`).
+- Thinking-token usage is reflected in the cost line written to
+  provenance, even though the tokens are hidden from the response
+  body. A short-prompt, low-`max_output_tokens` call still incurs a
+  measurable thinking-token bill.
+- A regional location such as `us-central1` is rejected at construction
+  for `gemini-3-*` models. Operators who must run a regional endpoint
+  pass `model="gemini-2.5-flash"` explicitly.
+- The pricing table is intentionally small (two models). Adding more
+  is a one-line change plus a hand-checked cost test.
+
+---
+
 ## ADR-NNN: <title>  (template — copy this block for new ADRs)
 
 **Date:** YYYY-MM-DD

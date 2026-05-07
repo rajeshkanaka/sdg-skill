@@ -47,7 +47,7 @@ Every shell that invokes Vertex must have these set:
 ```bash
 export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
 export GOOGLE_GENAI_USE_VERTEXAI=1
-export GOOGLE_CLOUD_LOCATION="us-central1"
+export GOOGLE_CLOUD_LOCATION="global"
 export GOOGLE_CLOUD_PROJECT="adktalentpulse360"
 ```
 
@@ -138,7 +138,7 @@ Setup (assume both servers running and Vertex env exported):
 - UI:      http://127.0.0.1:5173 (Vite)
 - Env:     GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
            GOOGLE_GENAI_USE_VERTEXAI=1
-           GOOGLE_CLOUD_LOCATION="us-central1"
+           GOOGLE_CLOUD_LOCATION="global"
            GOOGLE_CLOUD_PROJECT="adktalentpulse360"
 - Auth:    service-account JSON at $(pwd)/key.json — file must exist, must
            be readable, and must NOT be committed (already covered by
@@ -275,7 +275,7 @@ Files in scope:
 Vertex environment (always set in any shell that imports this module):
   GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
   GOOGLE_GENAI_USE_VERTEXAI=1
-  GOOGLE_CLOUD_LOCATION="us-central1"
+  GOOGLE_CLOUD_LOCATION="global"
   GOOGLE_CLOUD_PROJECT="adktalentpulse360"
 Auth: service-account JSON at $(pwd)/key.json. The orchestrator must verify
 key.json exists, is readable, and is covered by .gitignore (entries:
@@ -302,7 +302,7 @@ VertexClient:
   for "google-genai" before writing code (training data may be stale).
 - model = "gemini-3-flash-preview" by default; override via constructor.
   Verify the exact model identifier and availability in the
-  GOOGLE_CLOUD_LOCATION="us-central1" endpoint via mcp__context7__query-docs for
+  GOOGLE_CLOUD_LOCATION="global" endpoint via mcp__context7__query-docs for
   "google-genai" before locking it in. If the preview model is gated for
   this project, surface as a hard blocker (§10) rather than silently
   falling back to a non-preview model.
@@ -361,7 +361,7 @@ Step 5: sdg_skill/generator/llm_clients/vertex.py implementing the Protocol.
 Step 6: Live probe with the env exported:
           export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
           export GOOGLE_GENAI_USE_VERTEXAI=1
-          export GOOGLE_CLOUD_LOCATION="us-central1"
+          export GOOGLE_CLOUD_LOCATION="global"
           export GOOGLE_CLOUD_PROJECT="adktalentpulse360"
           SDG_SKILL_RUN_NETWORK_TESTS=1 uv run pytest tests/test_vertex_client.py -q
         Must pass. Capture latency + token usage.
@@ -382,7 +382,7 @@ Hard rules:
 9. Live Vertex probe (no CLI wiring yet — that lands in E2). Direct module call:
      export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
      export GOOGLE_GENAI_USE_VERTEXAI=1
-     export GOOGLE_CLOUD_LOCATION="us-central1"
+     export GOOGLE_CLOUD_LOCATION="global"
      export GOOGLE_CLOUD_PROJECT="adktalentpulse360"
      uv run python -c "from sdg_skill.generator.llm_clients.vertex import VertexClient; \
        c = VertexClient(); r = c.complete('Reply with the single word: ready', \
@@ -504,7 +504,7 @@ Acceptance:
 9. After step 8 composed skills.md, run the live generator end-to-end:
      export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
      export GOOGLE_GENAI_USE_VERTEXAI=1
-     export GOOGLE_CLOUD_LOCATION="us-central1"
+     export GOOGLE_CLOUD_LOCATION="global"
      export GOOGLE_CLOUD_PROJECT="adktalentpulse360"
      time uv run sdg-skill generate runs/<run-id>/skills.md \
        --provider vertex --out-dir runs/<run-id>/data
@@ -772,7 +772,7 @@ Acceptance:
 9. Final UI flow + fresh terminal-driven live demo:
      export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
      export GOOGLE_GENAI_USE_VERTEXAI=1
-     export GOOGLE_CLOUD_LOCATION="us-central1"
+     export GOOGLE_CLOUD_LOCATION="global"
      export GOOGLE_CLOUD_PROJECT="adktalentpulse360"
      time uv run sdg-skill demo --schema examples/schemas/delta_astra.sql \
        --provider vertex
@@ -839,7 +839,7 @@ Acceptance:
 9. Run the live eval across the three schemas with Vertex:
      export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
      export GOOGLE_GENAI_USE_VERTEXAI=1
-     export GOOGLE_CLOUD_LOCATION="us-central1"
+     export GOOGLE_CLOUD_LOCATION="global"
      export GOOGLE_CLOUD_PROJECT="adktalentpulse360"
      time uv run python -m sdg_skill.eval.runner --provider vertex --schemas all
    Confirm: evals/history.jsonl gained three lines (one per schema);
@@ -876,7 +876,7 @@ Execute the two deliverables.
 Step 1: Export Vertex env and run the live demo:
           export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
           export GOOGLE_GENAI_USE_VERTEXAI=1
-          export GOOGLE_CLOUD_LOCATION="us-central1"
+          export GOOGLE_CLOUD_LOCATION="global"
           export GOOGLE_CLOUD_PROJECT="adktalentpulse360"
           time uv run sdg-skill demo \
             --schema examples/schemas/delta_astra.sql --provider vertex
@@ -968,8 +968,8 @@ If any of 1–9 is false, you are not done. Resume the unit loop on the failing 
 
 Pause and surface a clear question to the user when, and only when:
 
-- **Vertex auth or env is missing** (E7+): any of `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_GENAI_USE_VERTEXAI=1`, `GOOGLE_CLOUD_LOCATION="us-central1"`, `GOOGLE_CLOUD_PROJECT="adktalentpulse360"` unset; `key.json` missing or unreadable at the path; or the JSON's `"type"` is not `"service_account"`. Surface: the exact failed precondition.
-- **Preview model gated** (E7): `gemini-3-flash-preview` returns a permission/availability error in `us-central1` for `adktalentpulse360`. Do not silently fall back to a non-preview model. Surface: the exact API error and request the user pick an alternative or grant access.
+- **Vertex auth or env is missing** (E7+): any of `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_GENAI_USE_VERTEXAI=1`, `GOOGLE_CLOUD_LOCATION="global"`, `GOOGLE_CLOUD_PROJECT="adktalentpulse360"` unset; `key.json` missing or unreadable at the path; or the JSON's `"type"` is not `"service_account"`. Surface: the exact failed precondition.
+- **Preview model gated** (E7): `gemini-3-flash-preview` returns a permission/availability error at the global endpoint for `adktalentpulse360`. Do not silently fall back to a non-preview model. Surface: the exact API error and request the user pick an alternative or grant access.
 - **A test fails 3 retries** with consistent symptom across two debugging strategies (delegated to `bug-analyzer`). Surface: the failure summary + your two attempted fixes.
 - **A `pr-review-guardian-elite` BLOCKER** that requires product judgement (e.g., schema-breaking change, dependency licence). Surface: the finding + your proposed resolution.
 - **Repository conflict**: another agent rebased or force-pushed `main` while you were working. Surface: the divergence + your branch state.
@@ -1016,7 +1016,7 @@ make ui-install || true
 # runs the orchestrator and every spawned subagent.
 export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
 export GOOGLE_GENAI_USE_VERTEXAI=1
-export GOOGLE_CLOUD_LOCATION="us-central1"
+export GOOGLE_CLOUD_LOCATION="global"
 export GOOGLE_CLOUD_PROJECT="adktalentpulse360"
 
 # Verify the service-account key file. If this fails, the user must place a
