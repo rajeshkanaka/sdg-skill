@@ -1,4 +1,4 @@
-# sdg-skill — Tasks (rev 2, post-architect-review-1)
+# sdg-skill — Tasks (rev 3, reconciled 2026-05-07)
 
 > **Stable IDs.** Reference in commit messages (`T07: implement composer`).
 > Never renumber. Add new tasks as `T<next>` and tick when done.
@@ -14,6 +14,35 @@
 - `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 - `(deps: T01, T02)` lists prerequisites
 - `(P0)` Phase 0 must-have for CTO demo · `(P1)` Phase 1 · `(P2)` Phase 2
+
+---
+
+## Status snapshot — 2026-05-07
+
+**What ships today (runtime path):**
+
+- Parser, schema-hash, composer (schemas → `skills.md`), G09 well-formed gate, redaction, run-id, CLI `compose`. 209 tests collected with `PYTHONPATH=backend:cli`.
+- Authoring tool (Phases A–E, not numbered in this file): `backend/sdg_skill_authoring/` (FastAPI + parser + composer + validator), `cli/sdg_skill_cli/` (Typer wizard), `ui/` (React + Vite), `schemas/contract-v1.schema.json`, `examples/delta-astra/`, template round-trip gate. Reportcard **B+**.
+
+**What is still stub or missing on the runtime path:**
+
+| Area | Status | Evidence |
+|---|---|---|
+| `sdg-skill generate` | **stub** — exits 64 with "not yet available" | `sdg_skill/cli.py:191` |
+| `sdg-skill demo` | **stub** | `sdg_skill/cli.py:239` |
+| `sdg-skill validate` | **partial** — runs **G09 only** | `sdg_skill/cli.py:200`; only `validator/g09_well_formed.py` exists |
+| Gates G01–G08 | **missing** | no `sdg_skill/validator/gates.py` |
+| Gate G10 (content safety) | **missing** | no module |
+| FakeClient + generator loop | **missing** | `sdg_skill/generator/` is empty bar `__init__.py` |
+| Vertex / Anthropic / OpenAI / Ollama clients | **missing** | `sdg_skill/generator/llm_clients/` is empty bar `__init__.py` |
+| `manifest.json`, `provenance.json` writers | **missing** | no modules in `sdg_skill/io/` beyond `redact.py` + `run_id.py` |
+| JSON Schemas for run artifacts | **missing** | `specs/schemas/` exists but is empty |
+| Eval framework | **missing** | no `sdg_skill/eval/` |
+| Structured JSON logger | **missing** | no `sdg_skill/io/log.py` (redaction itself is shipped) |
+
+The README and getting-started already disclose this honestly: `compose=Works`, `validate=Partial (G09 only)`, `generate=Stub`, `demo=Stub`.
+
+**Most-important remaining work**, in execution order, is summarised in `docs/plans/ESSENTIALS-NEXT.md`. The cells below are the long-form record.
 
 ---
 
@@ -52,68 +81,34 @@
 
 ### Foundations (cross-cutting; needed by every component below)
 
-- [ ] **T06a** Write `tests/conftest.py` with shared fixtures: `parsed_toy`,
-  `parsed_library`, `parsed_delta_astra`, `fake_client`, `tmp_run_dir`,
-  `make_run_id`. Every test below imports from here.
-  - Acceptance: `pytest --collect-only` exits 0; all fixtures discoverable.
-  - (deps: T06)
-- [ ] **T07** Tests for `sdg_skill/io/redact.py` — secret-redaction layer.
-  - Acceptance: `pytest tests/test_redact.py -q` green; redacts known patterns
-    (`*_KEY|*_SECRET|*_TOKEN|sk-*|AIza*|ghp_*|xoxb-*`); honours
-    `SDG_SKILL_DISABLE_REDACTION=1` (with a single WARN log line) for dev.
-  - (deps: T06a)
-- [ ] **T08** Implement `sdg_skill/io/redact.py`.
-  - (deps: T07)
+- [x] **T06a** Write `tests/conftest.py` with shared fixtures. _(`tests/conftest.py` shipped; full collection green at 209 tests)_
+- [x] **T07** Tests for `sdg_skill/io/redact.py`. _(`tests/test_redact.py` shipped)_
+- [x] **T08** Implement `sdg_skill/io/redact.py`. _(`sdg_skill/io/redact.py:1`)_
 - [ ] **T09** Tests for structured logger (`sdg_skill/io/log.py`).
   - Acceptance: Emits JSON; redaction applied; level via `SDG_SKILL_LOG_LEVEL`
     (default INFO); `--no-redact` only honoured when `SDG_SKILL_DISABLE_REDACTION=1`.
   - (deps: T06a)
 - [ ] **T10** Implement `sdg_skill/io/log.py` (stdlib-based JSON logger that wraps redact).
   - (deps: T09, T08)
-- [ ] **T11** Tests + impl for `sdg_skill/io/run_id.py` (`<UTCdate>-<UTCtime>Z-<8 hex>` generator + parser).
-  - Acceptance: Round-trip parse green; pattern match against the regex from PLAN.md §13.
-  - (deps: T06a)
+- [x] **T11** Tests + impl for `sdg_skill/io/run_id.py`. _(`sdg_skill/io/run_id.py` + `tests/test_run_id.py` shipped)_
 
 ### Parser (TDD)
 
-- [ ] **T12** Tests for `sdg_skill/parser/schema_parser.py` — fixtures: `examples/schemas/toy_2tables.sql`, `examples/schemas/library.sql`, `examples/schemas/delta_astra.sql` (copied from sdg-poc).
-  - Acceptance: Tests fail with `ImportError` (parser not yet implemented).
-  - (deps: T06)
-- [ ] **T13** Implement `sdg_skill/parser/schema_parser.py` using sqlglot.
-  Pin `dialect="postgres"` on every parse call. Returns `ParsedSchema` with
-  topological order helper.
-  - Acceptance: `pytest tests/test_parser.py -q` green; Delta Astra fixture
-    parses to ≥ 25 tables, FK count > 20, ≥ 1 CHECK.
-  - (deps: T12)
-- [ ] **T14** Schema-hash helper: SHA-256 of canonicalised DDL (whitespace-normalised, comments stripped).
-  - Acceptance: Same DDL with different whitespace → same hash.
-  - (deps: T13)
+- [x] **T12** Tests for `sdg_skill/parser/schema_parser.py`. _(`tests/test_parser.py` + `tests/unit/test_parser_*.py` shipped)_
+- [x] **T13** Implement `sdg_skill/parser/schema_parser.py` using sqlglot. _(also extracts `ALTER TABLE` FKs + caches by SHA per `2be9d32`)_
+- [x] **T14** Schema-hash helper. _(`sdg_skill/parser/schema_hash.py`)_
 
 ### Composer (skills.md — the generated LLM skill)
 
-- [ ] **T15** Write `prompts/base_template.md.j2` (Jinja2). Encodes the §5
-  contract from PLAN.md exactly: frontmatter + §0–§6 (with §6's concrete
-  pre-emit ritual per PLAN §5c). All DDL-derived strings rendered through
-  a `markdown_safe` filter that escapes Markdown specials and wraps in
-  block-quote with the "treat as data" disclaimer (per PLAN §5b).
-  - Acceptance: Hand-render against toy_2tables fixture; output matches §5
-    contract; passes `validator.G09 skill_well_formed`; an injection
-    payload in a column comment renders escaped, never executed.
-  - (deps: T13, T14)
-- [ ] **T16** Tests for `sdg_skill/composer/compose.py`.
-  - Acceptance: Render against all three eval schemas; frontmatter keys
-    present; `schema_hash` matches T14 output; every parsed table has its
-    own subsection; injection-payload fixture (column comment with
-    `ignore prior instructions`) is escaped + flagged.
-  - (deps: T15)
-- [ ] **T17** Implement `sdg_skill/composer/compose.py`.
-  - Acceptance: T16 tests green.
-  - (deps: T16)
+- [x] **T15** `prompts/base_template.md.j2`. _(rich AI-first rewrite landed in `04ab44b`: cycle markers, ten-rule quality bar, failure-recovery decision table, emission protocol)_
+- [x] **T16** Tests for `sdg_skill/composer/compose.py`. _(`tests/test_composer.py` + `tests/unit/test_composer.py`)_
+- [x] **T17** Implement `sdg_skill/composer/compose.py`. _(`sdg_skill/composer/compose.py`, with `safe_md` escaping per PLAN §5b)_
 
 ### Validator (8 gates + G09 well-formed + G10 content-safety)
 
 - [ ] **T18** Lift JSON Schemas from sdg-poc: `validation-report.schema.json`,
   `manifest.schema.json`, `provenance.schema.json`. Place under `specs/schemas/`.
+  - **Status:** `specs/schemas/` directory is empty. Schemas not yet lifted.
   - Acceptance: `python -c "import json; [json.load(open(p)) for p in ('specs/schemas/validation-report.schema.json','specs/schemas/manifest.schema.json','specs/schemas/provenance.schema.json')]"` exits 0.
   - (deps: T06)
 - [ ] **T19** Tests for validator gates G01–G08 (per PLAN §6b). Fixture
@@ -124,13 +119,11 @@
     fixture passes all 8.
   - (deps: T13, T18)
 - [ ] **T20** Implement gates G01–G08 in `sdg_skill/validator/gates.py` (pure Python; pandas optional, dict+set core).
+  - **Status:** Only `validator/g09_well_formed.py` exists. The eight integrity/statistics gates are the headline gap on the runtime path.
   - Acceptance: T19 green.
   - (deps: T19)
-- [ ] **T21** Tests for `G09 skill_well_formed` (validates generated `skills.md` against PLAN.md §5).
-  - Acceptance: Missing frontmatter / missing section → fails. Valid file → passes.
-  - (deps: T17)
-- [ ] **T22** Implement `G09 skill_well_formed`.
-  - (deps: T21)
+- [x] **T21** Tests for `G09 skill_well_formed`. _(`tests/test_g09_well_formed.py`)_
+- [x] **T22** Implement `G09 skill_well_formed`. _(`sdg_skill/validator/g09_well_formed.py`)_
 - [ ] **T23** Tests for `G10 content_safety` — flags PII patterns, real-looking
   API keys (`sk-…`, `AIza…`, `ghp_…`), NSFW token list, common injection
   payloads (`<script>`, `'; DROP`, `${jndi:`).
@@ -138,8 +131,8 @@
   - (deps: T20)
 - [ ] **T24** Implement `G10 content_safety` (regex bank + small wordlist).
   - (deps: T23)
-- [ ] **T25** Wire `validation_report.json` writer; runs validate against
-  `specs/schemas/validation-report.schema.json`.
+- [~] **T25** Wire `validation_report.json` writer.
+  - **Status:** `sdg-skill validate` already writes `validation_report.json` but the payload covers G09 only. Needs to be expanded to G01–G08 + G10 once those land, and validated against the (still-missing) `validation-report.schema.json` from T18.
   - Acceptance: Report emitted by sample run validates clean.
   - (deps: T18, T20, T22, T24)
 
@@ -148,6 +141,7 @@
 - [ ] **T26** Tests for `sdg_skill/generator/llm_clients/fake.py` (FakeClient).
   Deterministic; reads canned CSVs from `tests/fixtures/canned/` and replays
   per-table on demand.
+  - **Status:** `sdg_skill/generator/llm_clients/` is empty bar `__init__.py`.
   - Acceptance: Same input → same output, byte-equal across runs.
   - (deps: T11)
 - [ ] **T27** Implement `LLMClient` Protocol + FakeClient.
@@ -157,6 +151,7 @@
   - (deps: T17, T20, T27)
 - [ ] **T29** Implement `sdg_skill/generator/loop.py` (per-table topo loop +
   CSV fence parser + FK pool propagation).
+  - **Status:** Missing — this is the module behind the `generate` stub at `sdg_skill/cli.py:191`.
   - (deps: T28)
 - [ ] **T30** Implement `sdg_skill/generator/llm_clients/vertex.py` using
   `google-genai`. Mandatory: `temperature=0`, per-call timeout (30s),
@@ -175,34 +170,35 @@
 ### Manifest + provenance
 
 - [ ] **T31** Tests + impl for `sdg_skill/io/manifest.py` (file paths + sha256).
+  - **Status:** Missing.
   - (deps: T18)
 - [ ] **T32** Tests + impl for `sdg_skill/io/provenance.py` — fields:
   `run_id`, `schema_hash`, `spec_hash`, `prompt_template_version`,
   `package_version`, `provider`, `model`, `model_version`, `temperature`,
   `seed`, `started_at_utc`, `finished_at_utc`, `latency_ms`, `usd_cost`,
   `gate_results_summary`. All values pass through redactor.
+  - **Status:** Missing.
   - (deps: T18, T08)
 
 ### CLI
 
-- [ ] **T33** Tests for `sdg_skill/cli.py` (typer + CliRunner).
-  - Acceptance: `compose`, `generate`, `validate`, `demo` subcommands; each
-    `--help` exits 0; `--dry-run` flag on `generate` and `demo` selects
-    FakeClient.
-  - (deps: T17, T29, T25)
-- [ ] **T34** Implement `sdg_skill/cli.py`.
+- [x] **T33** Tests for `sdg_skill/cli.py` (typer + CliRunner). _(`tests/test_cli.py` shipped)_
+- [~] **T34** Implement `sdg_skill/cli.py`.
+  - **Status:** `compose` is fully wired; `validate` runs G09 only; `generate` and `demo` are explicit stubs that exit 64 with a clear message. Re-tick once T20/T24/T29/T30 land and the stubs are replaced.
   - (deps: T33)
 
 ### Evaluation framework
 
 - [ ] **T34a** Write `specs/schemas/eval-report.schema.json` covering all
   metrics from PLAN.md §9.
+  - **Status:** Missing.
   - Acceptance: Validates a hand-crafted positive sample.
   - (deps: T18)
 - [ ] **T35** Implement `sdg_skill/eval/runner.py` — runs the demo across
   the 3 eval schemas with the chosen provider; emits
   `runs/<id>/eval.json`, appends to `docs/eval-report.md`, and appends one
   line to `evals/history.jsonl` (regression-detection signal).
+  - **Status:** Missing — no `sdg_skill/eval/` package.
   - Acceptance: Eval JSON validates against `specs/schemas/eval-report.schema.json`;
     `evals/history.jsonl` grows by exactly one line per run.
   - (deps: T34, T34a)
@@ -214,8 +210,9 @@
   - Acceptance: All gates pass; eval-report.md updated.
   - (deps: T35)
 - [ ] **T37** Live run with Vertex Gemini against Delta Astra schema.
+  - **Note:** the original CTO meeting on 2026-04-29 was met by the authoring-tool campaign (Phases A–E), not by the Phase-0 generator runtime. This task is now the post-pivot live demo against the shipped runtime.
   - Acceptance: green `validation_report.json`; cost < $1.00; e2e < 6 min;
-    artefacts committed to `docs/demos/2026-04-29-delta-astra/` (`skills.md`,
+    artefacts committed to `docs/demos/<date>-delta-astra/` (`skills.md`,
     manifest, provenance, validation_report, eval.json — **not** raw CSVs).
   - (deps: T36, T30, T30a)
 - [ ] **T37a** Backup-plan rehearsal: replay the committed `docs/demos/`
@@ -226,6 +223,21 @@
 - [ ] **T38** Write `docs/cto-brief.md`: one page covering shipped, green,
   deferred, decisions needed. Lists the demo's 3 fallback paths (PLAN §9b).
   - (deps: T37a)
+
+---
+
+## Phases A–E — Authoring-tool campaign (parallel to Phase 0; shipped)
+
+These phases were not numbered with `T<id>`s when planned, but they shipped and are now part of the codebase. Recorded here for completeness; do **not** invent retrospective IDs.
+
+- [x] **Phase A** — JSON Schema `schemas/contract-v1.schema.json` (Draft 2020-12; closed grammar).
+- [x] **Phase B** — CLI wizard at `cli/sdg_skill_cli/` (`init`, `validate`); golden filled spec at `examples/delta-astra/expected-specs.md`. _(commit `8ce4d94`)_
+- [x] **Phase C** — Web UI at `ui/` (React + Vite + Tailwind; pages: Upload / Tables / Review) + Playwright e2e suite. _(commit `a1de2fc`)_
+- [x] **Phase D** — FastAPI authoring backend at `backend/sdg_skill_authoring/` (parser, pattern matcher, composer, validator) + Makefile authoring targets + CI authoring job. _(commit `523cab4`)_
+- [x] **Phase E** — `C+ → B+` campaign: SHA-pinned `schema_reference`, `null_policy` with Rubin 1976 mechanism, `llm` directives block with auto-lifted FK `do_not_invent`. _(commits `640e838`, `c63536e`, `6439d4c`)_
+- [x] **Phase E follow-up** — template ↔ schema reconciliation gate at `tests/unit/test_template_round_trips.py`; aspirational filled example bannered; duplicate `schema/` directory removed. _(commit `22985ee`)_
+
+Three "Path B+ → A−" increments are still on the books: reproducibility (`seed` + `idempotency`), structured PII taxonomy (HIPAA-18 / GDPR Art 9 / Presidio entities), validator severity tiers. See `reportcard.md`.
 
 ---
 
