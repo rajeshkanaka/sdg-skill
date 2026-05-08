@@ -1,0 +1,3618 @@
+{
+  "enums": [],
+  "schema_version": 1,
+  "tables": [
+    {
+      "checks": [],
+      "columns": [
+        {
+          "comment": null,
+          "default": "GEN_RANDOM_UUID()",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": true,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iPKRoleMasterId",
+          "nullable": false,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": true,
+          "name": "strRoleName",
+          "nullable": false,
+          "references": null,
+          "sql_type": "VARCHAR(50)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strRoleDescription",
+          "nullable": true,
+          "references": null,
+          "sql_type": "TEXT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iCreatedBy",
+          "nullable": true,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtCreatedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iModifiedBy",
+          "nullable": true,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtModifiedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bLogicalDelete",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        }
+      ],
+      "comment": null,
+      "foreign_keys": [
+        {
+          "columns": [
+            "iCreatedBy"
+          ],
+          "name": "fk_tblRoleMaster_createdby",
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        }
+      ],
+      "name": "tblRoleMaster",
+      "primary_key": [
+        "iPKRoleMasterId"
+      ],
+      "uniques": []
+    },
+    {
+      "checks": [],
+      "columns": [
+        {
+          "comment": null,
+          "default": "GEN_RANDOM_UUID()",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": true,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iPKFileFormatMasterId",
+          "nullable": false,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": true,
+          "name": "strFormatName",
+          "nullable": false,
+          "references": null,
+          "sql_type": "VARCHAR(50)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strFormatDescription",
+          "nullable": true,
+          "references": null,
+          "sql_type": "TEXT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iCreatedBy",
+          "nullable": true,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtCreatedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iModifiedBy",
+          "nullable": true,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtModifiedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bLogicalDelete",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        }
+      ],
+      "comment": null,
+      "foreign_keys": [
+        {
+          "columns": [
+            "iCreatedBy"
+          ],
+          "name": "fk_tblFileFormatMaster_createdby",
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        }
+      ],
+      "name": "tblFileFormatMaster",
+      "primary_key": [
+        "iPKFileFormatMasterId"
+      ],
+      "uniques": []
+    },
+    {
+      "checks": [],
+      "columns": [
+        {
+          "comment": null,
+          "default": "GEN_RANDOM_UUID()",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": true,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iPKCustOrganizationId",
+          "nullable": false,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strCustName",
+          "nullable": false,
+          "references": null,
+          "sql_type": "VARCHAR(255)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strImageUrl",
+          "nullable": true,
+          "references": null,
+          "sql_type": "TEXT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strDescription",
+          "nullable": true,
+          "references": null,
+          "sql_type": "TEXT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strAddressLine1",
+          "nullable": true,
+          "references": null,
+          "sql_type": "VARCHAR(255)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strAddressLine2",
+          "nullable": true,
+          "references": null,
+          "sql_type": "VARCHAR(255)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strCity",
+          "nullable": true,
+          "references": null,
+          "sql_type": "VARCHAR(100)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strCountry",
+          "nullable": true,
+          "references": null,
+          "sql_type": "VARCHAR(100)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strPinCode",
+          "nullable": true,
+          "references": null,
+          "sql_type": "VARCHAR(20)"
+        },
+        {
+          "comment": null,
+          "default": "'Active'",
+          "enum_name": null,
+          "inline_check": "\"strCustStatus\" IN ('Active', 'Inactive')",
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strCustStatus",
+          "nullable": false,
+          "references": null,
+          "sql_type": "VARCHAR(20)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iCreatedBy",
+          "nullable": true,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtCreatedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iModifiedBy",
+          "nullable": true,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtModifiedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bLogicalDelete",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        }
+      ],
+      "comment": null,
+      "foreign_keys": [
+        {
+          "columns": [
+            "iCreatedBy"
+          ],
+          "name": "fk_tblCustOrganizations_createdby",
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        }
+      ],
+      "name": "tblCustOrganizations",
+      "primary_key": [
+        "iPKCustOrganizationId"
+      ],
+      "uniques": []
+    },
+    {
+      "checks": [],
+      "columns": [
+        {
+          "comment": null,
+          "default": "GEN_RANDOM_UUID()",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": true,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iPKUserMasterId",
+          "nullable": false,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKCustOrganizationId",
+          "nullable": true,
+          "references": [
+            "tblCustOrganizations",
+            "iPKCustOrganizationId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": true,
+          "name": "strFirebaseUid",
+          "nullable": true,
+          "references": null,
+          "sql_type": "VARCHAR(128)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strFirstName",
+          "nullable": false,
+          "references": null,
+          "sql_type": "VARCHAR(100)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strLastName",
+          "nullable": false,
+          "references": null,
+          "sql_type": "VARCHAR(100)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": true,
+          "name": "strEmail",
+          "nullable": false,
+          "references": null,
+          "sql_type": "VARCHAR(255)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strPhone",
+          "nullable": true,
+          "references": null,
+          "sql_type": "VARCHAR(30)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strPasswordHash",
+          "nullable": true,
+          "references": null,
+          "sql_type": "VARCHAR(255)"
+        },
+        {
+          "comment": null,
+          "default": "'Pending'",
+          "enum_name": null,
+          "inline_check": "\"strUserStatus\" IN ('Pending', 'Active', 'Inactive')",
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strUserStatus",
+          "nullable": false,
+          "references": null,
+          "sql_type": "VARCHAR(20)"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bIsRegistered",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iCreatedBy",
+          "nullable": true,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtCreatedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iModifiedBy",
+          "nullable": true,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtModifiedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bLogicalDelete",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        }
+      ],
+      "comment": null,
+      "foreign_keys": [
+        {
+          "columns": [
+            "iFKCustOrganizationId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKCustOrganizationId"
+          ],
+          "parent_table": "tblCustOrganizations"
+        },
+        {
+          "columns": [
+            "iCreatedBy"
+          ],
+          "name": "fk_tblUserMaster_createdby",
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        }
+      ],
+      "name": "tblUserMaster",
+      "primary_key": [
+        "iPKUserMasterId"
+      ],
+      "uniques": []
+    },
+    {
+      "checks": [],
+      "columns": [
+        {
+          "comment": null,
+          "default": "GEN_RANDOM_UUID()",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": true,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iPKUserRoleId",
+          "nullable": false,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKUserMasterId",
+          "nullable": false,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKRoleMasterId",
+          "nullable": false,
+          "references": [
+            "tblRoleMaster",
+            "iPKRoleMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iCreatedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtCreatedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iModifiedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtModifiedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bLogicalDelete",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        }
+      ],
+      "comment": null,
+      "foreign_keys": [
+        {
+          "columns": [
+            "iFKUserMasterId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        },
+        {
+          "columns": [
+            "iFKRoleMasterId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKRoleMasterId"
+          ],
+          "parent_table": "tblRoleMaster"
+        },
+        {
+          "columns": [
+            "iCreatedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        },
+        {
+          "columns": [
+            "iModifiedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        }
+      ],
+      "name": "tblUserRoles",
+      "primary_key": [
+        "iPKUserRoleId"
+      ],
+      "uniques": [
+        {
+          "columns": [
+            "iFKUserMasterId",
+            "iFKRoleMasterId"
+          ],
+          "name": null
+        }
+      ]
+    },
+    {
+      "checks": [],
+      "columns": [
+        {
+          "comment": null,
+          "default": "GEN_RANDOM_UUID()",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": true,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iPKInvitationTokenId",
+          "nullable": false,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKUserMasterId",
+          "nullable": false,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": true,
+          "name": "strToken",
+          "nullable": false,
+          "references": null,
+          "sql_type": "VARCHAR(512)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtExpiresAt",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bIsUsed",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iCreatedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtCreatedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iModifiedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtModifiedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bLogicalDelete",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        }
+      ],
+      "comment": null,
+      "foreign_keys": [
+        {
+          "columns": [
+            "iFKUserMasterId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        },
+        {
+          "columns": [
+            "iCreatedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        },
+        {
+          "columns": [
+            "iModifiedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        }
+      ],
+      "name": "tblInvitationTokens",
+      "primary_key": [
+        "iPKInvitationTokenId"
+      ],
+      "uniques": []
+    },
+    {
+      "checks": [],
+      "columns": [
+        {
+          "comment": null,
+          "default": "GEN_RANDOM_UUID()",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": true,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iPKProjectId",
+          "nullable": false,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKCustOrganizationId",
+          "nullable": false,
+          "references": [
+            "tblCustOrganizations",
+            "iPKCustOrganizationId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strName",
+          "nullable": false,
+          "references": null,
+          "sql_type": "VARCHAR(255)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strDescription",
+          "nullable": true,
+          "references": null,
+          "sql_type": "TEXT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strSiteAddressLine1",
+          "nullable": true,
+          "references": null,
+          "sql_type": "VARCHAR(255)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strSiteAddressLine2",
+          "nullable": true,
+          "references": null,
+          "sql_type": "VARCHAR(255)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strCity",
+          "nullable": true,
+          "references": null,
+          "sql_type": "VARCHAR(100)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strCountry",
+          "nullable": true,
+          "references": null,
+          "sql_type": "VARCHAR(100)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strPinCode",
+          "nullable": true,
+          "references": null,
+          "sql_type": "VARCHAR(20)"
+        },
+        {
+          "comment": null,
+          "default": "'Active'",
+          "enum_name": null,
+          "inline_check": "\"strStatus\" IN ('Active', 'Inactive')",
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strStatus",
+          "nullable": false,
+          "references": null,
+          "sql_type": "VARCHAR(20)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iCreatedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtCreatedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iModifiedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtModifiedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bLogicalDelete",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        }
+      ],
+      "comment": null,
+      "foreign_keys": [
+        {
+          "columns": [
+            "iFKCustOrganizationId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKCustOrganizationId"
+          ],
+          "parent_table": "tblCustOrganizations"
+        },
+        {
+          "columns": [
+            "iCreatedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        },
+        {
+          "columns": [
+            "iModifiedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        }
+      ],
+      "name": "tblProjects",
+      "primary_key": [
+        "iPKProjectId"
+      ],
+      "uniques": []
+    },
+    {
+      "checks": [
+        {
+          "expression": "\"strStatus\" <> 'Cancelled' OR NOT \"strCancellationComments\" IS NULL",
+          "name": "chk_dfr_cancel_comments"
+        }
+      ],
+      "columns": [
+        {
+          "comment": null,
+          "default": "GEN_RANDOM_UUID()",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": true,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iPKDroneFlightRequestId",
+          "nullable": false,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKProjectId",
+          "nullable": false,
+          "references": [
+            "tblProjects",
+            "iPKProjectId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtScheduledDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "DATE"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strFlightDetails",
+          "nullable": true,
+          "references": null,
+          "sql_type": "TEXT"
+        },
+        {
+          "comment": null,
+          "default": "'Submitted'",
+          "enum_name": null,
+          "inline_check": "\"strStatus\" IN ('Submitted', 'InProgress', 'Complete', 'Cancelled')",
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strStatus",
+          "nullable": false,
+          "references": null,
+          "sql_type": "VARCHAR(20)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strCancellationComments",
+          "nullable": true,
+          "references": null,
+          "sql_type": "TEXT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKCancelledByUserMasterId",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iCreatedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtCreatedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iModifiedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtModifiedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bLogicalDelete",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        }
+      ],
+      "comment": null,
+      "foreign_keys": [
+        {
+          "columns": [
+            "iFKProjectId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKProjectId"
+          ],
+          "parent_table": "tblProjects"
+        },
+        {
+          "columns": [
+            "iFKCancelledByUserMasterId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        },
+        {
+          "columns": [
+            "iCreatedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        },
+        {
+          "columns": [
+            "iModifiedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        }
+      ],
+      "name": "tblDroneFlightRequests",
+      "primary_key": [
+        "iPKDroneFlightRequestId"
+      ],
+      "uniques": []
+    },
+    {
+      "checks": [],
+      "columns": [
+        {
+          "comment": null,
+          "default": "GEN_RANDOM_UUID()",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": true,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iPKDroneFlightId",
+          "nullable": false,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": true,
+          "name": "iFKDroneFlightRequestId",
+          "nullable": false,
+          "references": [
+            "tblDroneFlightRequests",
+            "iPKDroneFlightRequestId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKProjectId",
+          "nullable": false,
+          "references": [
+            "tblProjects",
+            "iPKProjectId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtDateOfFlight",
+          "nullable": false,
+          "references": null,
+          "sql_type": "DATE"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strImageUrl",
+          "nullable": true,
+          "references": null,
+          "sql_type": "TEXT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strDuration",
+          "nullable": true,
+          "references": null,
+          "sql_type": "VARCHAR(50)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "fDistance",
+          "nullable": true,
+          "references": null,
+          "sql_type": "DECIMAL(10, 2)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iNumImagesCaptured",
+          "nullable": true,
+          "references": null,
+          "sql_type": "INT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "fMaxAltitude",
+          "nullable": true,
+          "references": null,
+          "sql_type": "DECIMAL(10, 2)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "fMaxSpeed",
+          "nullable": true,
+          "references": null,
+          "sql_type": "DECIMAL(10, 2)"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bObstacleAvoidance",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iCreatedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtCreatedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iModifiedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtModifiedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bLogicalDelete",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        }
+      ],
+      "comment": null,
+      "foreign_keys": [
+        {
+          "columns": [
+            "iFKDroneFlightRequestId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKDroneFlightRequestId"
+          ],
+          "parent_table": "tblDroneFlightRequests"
+        },
+        {
+          "columns": [
+            "iFKProjectId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKProjectId"
+          ],
+          "parent_table": "tblProjects"
+        },
+        {
+          "columns": [
+            "iCreatedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        },
+        {
+          "columns": [
+            "iModifiedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        }
+      ],
+      "name": "tblDroneFlights",
+      "primary_key": [
+        "iPKDroneFlightId"
+      ],
+      "uniques": []
+    },
+    {
+      "checks": [],
+      "columns": [
+        {
+          "comment": null,
+          "default": "GEN_RANDOM_UUID()",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": true,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iPKOrthomosaicImageId",
+          "nullable": false,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKDroneFlightId",
+          "nullable": false,
+          "references": [
+            "tblDroneFlights",
+            "iPKDroneFlightId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKFileFormatMasterId",
+          "nullable": false,
+          "references": [
+            "tblFileFormatMaster",
+            "iPKFileFormatMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strFileUrl",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TEXT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strThumbnailUrl",
+          "nullable": true,
+          "references": null,
+          "sql_type": "TEXT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFileSizeBytes",
+          "nullable": true,
+          "references": null,
+          "sql_type": "BIGINT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iCreatedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtCreatedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iModifiedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtModifiedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bLogicalDelete",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        }
+      ],
+      "comment": null,
+      "foreign_keys": [
+        {
+          "columns": [
+            "iFKDroneFlightId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKDroneFlightId"
+          ],
+          "parent_table": "tblDroneFlights"
+        },
+        {
+          "columns": [
+            "iFKFileFormatMasterId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKFileFormatMasterId"
+          ],
+          "parent_table": "tblFileFormatMaster"
+        },
+        {
+          "columns": [
+            "iCreatedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        },
+        {
+          "columns": [
+            "iModifiedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        }
+      ],
+      "name": "tblOrthomosaicImages",
+      "primary_key": [
+        "iPKOrthomosaicImageId"
+      ],
+      "uniques": []
+    },
+    {
+      "checks": [],
+      "columns": [
+        {
+          "comment": null,
+          "default": "GEN_RANDOM_UUID()",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": true,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iPKThreeDModelId",
+          "nullable": false,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKDroneFlightId",
+          "nullable": false,
+          "references": [
+            "tblDroneFlights",
+            "iPKDroneFlightId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKFileFormatMasterId",
+          "nullable": false,
+          "references": [
+            "tblFileFormatMaster",
+            "iPKFileFormatMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strFileUrl",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TEXT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strThumbnailUrl",
+          "nullable": true,
+          "references": null,
+          "sql_type": "TEXT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFileSizeBytes",
+          "nullable": true,
+          "references": null,
+          "sql_type": "BIGINT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iCreatedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtCreatedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iModifiedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtModifiedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bLogicalDelete",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        }
+      ],
+      "comment": null,
+      "foreign_keys": [
+        {
+          "columns": [
+            "iFKDroneFlightId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKDroneFlightId"
+          ],
+          "parent_table": "tblDroneFlights"
+        },
+        {
+          "columns": [
+            "iFKFileFormatMasterId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKFileFormatMasterId"
+          ],
+          "parent_table": "tblFileFormatMaster"
+        },
+        {
+          "columns": [
+            "iCreatedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        },
+        {
+          "columns": [
+            "iModifiedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        }
+      ],
+      "name": "tblThreeDModels",
+      "primary_key": [
+        "iPKThreeDModelId"
+      ],
+      "uniques": []
+    },
+    {
+      "checks": [
+        {
+          "expression": "(NOT \"iFKOrthomosaicImageId\" IS NULL AND \"iFKThreeDModelId\" IS NULL) OR (\"iFKOrthomosaicImageId\" IS NULL AND NOT \"iFKThreeDModelId\" IS NULL)",
+          "name": "chk_annotation_parent"
+        }
+      ],
+      "columns": [
+        {
+          "comment": null,
+          "default": "GEN_RANDOM_UUID()",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": true,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iPKAnnotationId",
+          "nullable": false,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKOrthomosaicImageId",
+          "nullable": true,
+          "references": [
+            "tblOrthomosaicImages",
+            "iPKOrthomosaicImageId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKThreeDModelId",
+          "nullable": true,
+          "references": [
+            "tblThreeDModels",
+            "iPKThreeDModelId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "fXCoord",
+          "nullable": true,
+          "references": null,
+          "sql_type": "DECIMAL(15, 6)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "fYCoord",
+          "nullable": true,
+          "references": null,
+          "sql_type": "DECIMAL(15, 6)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "fZCoord",
+          "nullable": true,
+          "references": null,
+          "sql_type": "DECIMAL(15, 6)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strLabel",
+          "nullable": true,
+          "references": null,
+          "sql_type": "VARCHAR(255)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iCreatedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtCreatedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iModifiedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtModifiedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bLogicalDelete",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        }
+      ],
+      "comment": null,
+      "foreign_keys": [
+        {
+          "columns": [
+            "iFKOrthomosaicImageId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKOrthomosaicImageId"
+          ],
+          "parent_table": "tblOrthomosaicImages"
+        },
+        {
+          "columns": [
+            "iFKThreeDModelId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKThreeDModelId"
+          ],
+          "parent_table": "tblThreeDModels"
+        },
+        {
+          "columns": [
+            "iCreatedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        },
+        {
+          "columns": [
+            "iModifiedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        }
+      ],
+      "name": "tblAnnotations",
+      "primary_key": [
+        "iPKAnnotationId"
+      ],
+      "uniques": []
+    },
+    {
+      "checks": [],
+      "columns": [
+        {
+          "comment": null,
+          "default": "GEN_RANDOM_UUID()",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": true,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iPKCommentId",
+          "nullable": false,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKAnnotationId",
+          "nullable": false,
+          "references": [
+            "tblAnnotations",
+            "iPKAnnotationId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strComment",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TEXT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iCreatedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtCreatedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iModifiedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtModifiedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bLogicalDelete",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        }
+      ],
+      "comment": null,
+      "foreign_keys": [
+        {
+          "columns": [
+            "iFKAnnotationId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKAnnotationId"
+          ],
+          "parent_table": "tblAnnotations"
+        },
+        {
+          "columns": [
+            "iCreatedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        },
+        {
+          "columns": [
+            "iModifiedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        }
+      ],
+      "name": "tblComments",
+      "primary_key": [
+        "iPKCommentId"
+      ],
+      "uniques": []
+    },
+    {
+      "checks": [
+        {
+          "expression": "(NOT \"iFKOrthomosaicImageId\" IS NULL AND \"iFKThreeDModelId\" IS NULL) OR (\"iFKOrthomosaicImageId\" IS NULL AND NOT \"iFKThreeDModelId\" IS NULL)",
+          "name": "chk_measurement_parent"
+        }
+      ],
+      "columns": [
+        {
+          "comment": null,
+          "default": "GEN_RANDOM_UUID()",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": true,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iPKMeasurementId",
+          "nullable": false,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKOrthomosaicImageId",
+          "nullable": true,
+          "references": [
+            "tblOrthomosaicImages",
+            "iPKOrthomosaicImageId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKThreeDModelId",
+          "nullable": true,
+          "references": [
+            "tblThreeDModels",
+            "iPKThreeDModelId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": "\"strType\" IN ('Distance', 'Area', 'Volume')",
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strType",
+          "nullable": false,
+          "references": null,
+          "sql_type": "VARCHAR(20)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "fValue",
+          "nullable": false,
+          "references": null,
+          "sql_type": "DECIMAL(15, 4)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strUnit",
+          "nullable": false,
+          "references": null,
+          "sql_type": "VARCHAR(20)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strCoordinatesJson",
+          "nullable": false,
+          "references": null,
+          "sql_type": "JSONB"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iCreatedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtCreatedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iModifiedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtModifiedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bLogicalDelete",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        }
+      ],
+      "comment": null,
+      "foreign_keys": [
+        {
+          "columns": [
+            "iFKOrthomosaicImageId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKOrthomosaicImageId"
+          ],
+          "parent_table": "tblOrthomosaicImages"
+        },
+        {
+          "columns": [
+            "iFKThreeDModelId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKThreeDModelId"
+          ],
+          "parent_table": "tblThreeDModels"
+        },
+        {
+          "columns": [
+            "iCreatedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        },
+        {
+          "columns": [
+            "iModifiedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        }
+      ],
+      "name": "tblMeasurements",
+      "primary_key": [
+        "iPKMeasurementId"
+      ],
+      "uniques": []
+    },
+    {
+      "checks": [],
+      "columns": [
+        {
+          "comment": null,
+          "default": "GEN_RANDOM_UUID()",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": true,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iPKReportId",
+          "nullable": false,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKProjectId",
+          "nullable": false,
+          "references": [
+            "tblProjects",
+            "iPKProjectId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strName",
+          "nullable": false,
+          "references": null,
+          "sql_type": "VARCHAR(255)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strFileUrl",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TEXT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFileSizeBytes",
+          "nullable": true,
+          "references": null,
+          "sql_type": "BIGINT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iCreatedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtCreatedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iModifiedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtModifiedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bLogicalDelete",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        }
+      ],
+      "comment": null,
+      "foreign_keys": [
+        {
+          "columns": [
+            "iFKProjectId"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKProjectId"
+          ],
+          "parent_table": "tblProjects"
+        },
+        {
+          "columns": [
+            "iCreatedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        },
+        {
+          "columns": [
+            "iModifiedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        }
+      ],
+      "name": "tblReports",
+      "primary_key": [
+        "iPKReportId"
+      ],
+      "uniques": []
+    },
+    {
+      "checks": [
+        {
+          "expression": "\"strFileUrl\" LIKE 'https://firebasestorage.googleapis.com/%' OR \"strFileUrl\" LIKE 'https://storage.googleapis.com/%'",
+          "name": "chk_tblFileMetadata_strFileUrl_domain"
+        },
+        {
+          "expression": "\"strFileType\" IN ('mp4', 'mov', 'pdf', 'tif', 'tiff', 'obj', 'jpg', 'jpeg', 'png')",
+          "name": "chk_tblFileMetadata_strFileType"
+        }
+      ],
+      "columns": [
+        {
+          "comment": null,
+          "default": "GEN_RANDOM_UUID()",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": true,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iPKFileMetadataId",
+          "nullable": false,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strFileName",
+          "nullable": false,
+          "references": null,
+          "sql_type": "VARCHAR(255)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strFileUrl",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TEXT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strFileType",
+          "nullable": false,
+          "references": null,
+          "sql_type": "VARCHAR(50)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFileSizeBytes",
+          "nullable": true,
+          "references": null,
+          "sql_type": "BIGINT"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strModule",
+          "nullable": true,
+          "references": null,
+          "sql_type": "VARCHAR(100)"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "strReferenceId",
+          "nullable": true,
+          "references": null,
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iFKUploadedBy",
+          "nullable": false,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iCreatedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtCreatedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": null,
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "iModifiedBy",
+          "nullable": true,
+          "references": [
+            "tblUserMaster",
+            "iPKUserMasterId"
+          ],
+          "sql_type": "UUID"
+        },
+        {
+          "comment": null,
+          "default": "CURRENT_TIMESTAMP",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "dtModifiedDate",
+          "nullable": false,
+          "references": null,
+          "sql_type": "TIMESTAMPTZ"
+        },
+        {
+          "comment": null,
+          "default": "FALSE",
+          "enum_name": null,
+          "inline_check": null,
+          "is_generated": false,
+          "is_identity": false,
+          "is_primary_key": false,
+          "is_serial": false,
+          "is_unique": false,
+          "name": "bLogicalDelete",
+          "nullable": false,
+          "references": null,
+          "sql_type": "BOOLEAN"
+        }
+      ],
+      "comment": null,
+      "foreign_keys": [
+        {
+          "columns": [
+            "iFKUploadedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        },
+        {
+          "columns": [
+            "iCreatedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        },
+        {
+          "columns": [
+            "iModifiedBy"
+          ],
+          "name": null,
+          "parent_columns": [
+            "iPKUserMasterId"
+          ],
+          "parent_table": "tblUserMaster"
+        }
+      ],
+      "name": "tblFileMetadata",
+      "primary_key": [
+        "iPKFileMetadataId"
+      ],
+      "uniques": []
+    }
+  ]
+}

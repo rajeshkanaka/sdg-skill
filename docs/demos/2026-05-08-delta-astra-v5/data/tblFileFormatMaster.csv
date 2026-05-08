@@ -1,0 +1,21 @@
+iPKFileFormatMasterId,strFormatName,strFormatDescription,iCreatedBy,dtCreatedDate,iModifiedBy,dtModifiedDate,bLogicalDelete
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d01,"MPEG-4 Video","Standard digital video container",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d01,2024-01-15T08:30:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d01,2024-01-15T08:30:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d02,"QuickTime Movie","Apple video format",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d02,2024-01-16T09:15:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d02,2024-01-16T09:15:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d03,"Portable Document Format","Fixed-layout document format",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d03,2024-01-17T10:00:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d03,2024-01-17T10:00:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d04,"Tagged Image File","High-quality raster graphics",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d04,2024-01-18T11:45:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d04,2024-01-18T11:45:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d05,"Wavefront OBJ","3D geometry definition file",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d05,2024-01-19T12:30:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d05,2024-01-19T12:30:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d06,"JPEG Image","Compressed photographic image",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d06,2024-01-20T13:15:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d06,2024-01-20T13:15:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d07,"Portable Network Graphics","Lossless image compression",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d07,2024-01-21T14:00:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d07,2024-01-21T14:00:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d08,"GeoTIFF","Georeferenced raster imagery",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d08,2024-01-22T15:45:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d08,2024-01-22T15:45:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d09,"LAS Point Cloud","Lidar data exchange format",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d09,2024-01-23T16:30:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d09,2024-01-23T16:30:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d10,"Polygon File Format","Stanford Triangle Format for 3D",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d10,2024-01-24T17:15:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d10,2024-01-24T17:15:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d11,"Stereolithography","3D CAD surface geometry",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d11,2024-01-25T18:00:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d11,2024-01-25T18:00:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d12,"GL Transmission Format","JSON based 3D scene format",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d12,2024-01-26T19:45:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d12,2024-01-26T19:45:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d13,"Comma Separated Values","Tabular data in plain text",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d13,2024-01-27T20:30:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d13,2024-01-27T20:30:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d14,"JavaScript Object Notation","Lightweight data-interchange",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d14,2024-01-28T21:15:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d14,2024-01-28T21:15:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d15,"Keyhole Markup Language","Geographic annotation format",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d15,2024-01-29T22:00:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d15,2024-01-29T22:00:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d16,"AutoCAD DXF","Drawing Exchange Format",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d16,2024-01-30T23:45:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d16,2024-01-30T23:45:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d17,"ESRI Shapefile","Vector data format for GIS",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d17,2024-02-01T08:00:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d17,2024-02-01T08:00:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d18,"Excel Spreadsheet","Microsoft Excel workbook",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d18,2024-02-02T09:30:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d18,2024-02-02T09:30:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d19,"Zip Archive","Compressed file collection",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d19,2024-02-03T10:15:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d19,2024-02-03T10:15:00Z,false
+7a1e7c2a-4d9b-4e21-9b0f-38a47c1c2d20,"Markdown","Plain text formatting syntax",5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d20,2024-02-04T11:00:00Z,5f1e7c2a-4d9b-4e21-9b0f-38a47c1c2d20,2024-02-04T11:00:00Z,false

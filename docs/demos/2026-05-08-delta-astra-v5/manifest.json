@@ -1,0 +1,170 @@
+{
+  "artefacts": [
+    {
+      "bytes": 4986,
+      "kind": "csv",
+      "name": "tblAnnotations.csv",
+      "path": "data/tblAnnotations.csv",
+      "sha256": "553b25a936b487551637f77368f2e12276cf63e952ca6a816cd23fc1717c6b16"
+    },
+    {
+      "bytes": 4597,
+      "kind": "csv",
+      "name": "tblComments.csv",
+      "path": "data/tblComments.csv",
+      "sha256": "fcc1161c3d9ce3d9a23aa308f0f0567b7bd3ebe3cbc459e07e89d20aca720a7b"
+    },
+    {
+      "bytes": 5538,
+      "kind": "csv",
+      "name": "tblCustOrganizations.csv",
+      "path": "data/tblCustOrganizations.csv",
+      "sha256": "fd29cdfb9fbd43e8bbc7a271301030197be3841afb0556dd41f778ee4453aedf"
+    },
+    {
+      "bytes": 6233,
+      "kind": "csv",
+      "name": "tblDroneFlightRequests.csv",
+      "path": "data/tblDroneFlightRequests.csv",
+      "sha256": "afbdbcb000279bfd672580bd31ff0b865ba09426d4f70c3cb808020d51390884"
+    },
+    {
+      "bytes": 7289,
+      "kind": "csv",
+      "name": "tblDroneFlights.csv",
+      "path": "data/tblDroneFlights.csv",
+      "sha256": "00c5ee3597e14bc4b00813dc47d8c992e3826c394087a16617478ff79b732675"
+    },
+    {
+      "bytes": 4283,
+      "kind": "csv",
+      "name": "tblFileFormatMaster.csv",
+      "path": "data/tblFileFormatMaster.csv",
+      "sha256": "2fe91197c7642c08240cd3e5be11ee902f1dcb352be9d0284cc42b3a1f70bd84"
+    },
+    {
+      "bytes": 6941,
+      "kind": "csv",
+      "name": "tblFileMetadata.csv",
+      "path": "data/tblFileMetadata.csv",
+      "sha256": "e970d996d8270812bbb1415b28927228cb95343b3013ba8a8b769d040a71caca"
+    },
+    {
+      "bytes": 4886,
+      "kind": "csv",
+      "name": "tblInvitationTokens.csv",
+      "path": "data/tblInvitationTokens.csv",
+      "sha256": "272be49701586b5df5ed053d8947464c0cea363734c82813228abc2834157864"
+    },
+    {
+      "bytes": 5168,
+      "kind": "csv",
+      "name": "tblMeasurements.csv",
+      "path": "data/tblMeasurements.csv",
+      "sha256": "803ba495c319ff78cd01afe55253538b13db96f00433f8e03887d504c8843e9d"
+    },
+    {
+      "bytes": 6994,
+      "kind": "csv",
+      "name": "tblOrthomosaicImages.csv",
+      "path": "data/tblOrthomosaicImages.csv",
+      "sha256": "eb0e07d6cac1c7290a489f04c2e7955efefb9139b5a49d7dc783521f86f19c32"
+    },
+    {
+      "bytes": 6380,
+      "kind": "csv",
+      "name": "tblProjects.csv",
+      "path": "data/tblProjects.csv",
+      "sha256": "a42a6a4a4052ee61d32aea654a0952e8c47917c2e24948e6de33b753a64dfb89"
+    },
+    {
+      "bytes": 5826,
+      "kind": "csv",
+      "name": "tblReports.csv",
+      "path": "data/tblReports.csv",
+      "sha256": "c212280ecb63b80e17ecb0e2161b1c7d696f2582dec3b4159973ad7b671b05e2"
+    },
+    {
+      "bytes": 4477,
+      "kind": "csv",
+      "name": "tblRoleMaster.csv",
+      "path": "data/tblRoleMaster.csv",
+      "sha256": "ceebf54f4260d47a5d700fa4075866383a6e7cade39a80de24f737326578593f"
+    },
+    {
+      "bytes": 6985,
+      "kind": "csv",
+      "name": "tblThreeDModels.csv",
+      "path": "data/tblThreeDModels.csv",
+      "sha256": "59bce009527b4a655217de92ecfacf00acbafbc2f3d47ba9542365806286c7a1"
+    },
+    {
+      "bytes": 5990,
+      "kind": "csv",
+      "name": "tblUserMaster.csv",
+      "path": "data/tblUserMaster.csv",
+      "sha256": "82a658b728caa7a5e82c9f6ca0438952d3775372a83d5ab593aee66c3c49785e"
+    },
+    {
+      "bytes": 4773,
+      "kind": "csv",
+      "name": "tblUserRoles.csv",
+      "path": "data/tblUserRoles.csv",
+      "sha256": "fc216d7d98413c1c04b7f47d13557e11c8a71b7e2f92a598b08f8b6a792ae5d5"
+    },
+    {
+      "bytes": 1145,
+      "kind": "provenance",
+      "name": "provenance.json",
+      "path": "provenance.json",
+      "sha256": "0ccd4f7f2c99ccaa29ab1d7823629ffb032b62209208e4fba4d61ff428defbb5"
+    },
+    {
+      "bytes": 46107,
+      "kind": "skills",
+      "name": "skills.md",
+      "path": "skills.md",
+      "sha256": "c49b5071c0806cf714588f020949efa38631a09910c9e9cbc53c24f43ec6c9db"
+    },
+    {
+      "bytes": 20711,
+      "kind": "skills",
+      "name": "specs.md",
+      "path": "specs.md",
+      "sha256": "8f9f07cd24d8f796b28d7349de2205497fc8aea11695da845a06a465c30bb5c7"
+    },
+    {
+      "bytes": 6157,
+      "kind": "validation_report",
+      "name": "validation_report.json",
+      "path": "validation_report.json",
+      "sha256": "a4834aaa80e475847145ede5918b81975a6785310082793b1ddf58c412546e02"
+    }
+  ],
+  "created_at_utc": "2026-05-08T08:57:20Z",
+  "row_counts": {
+    "tblAnnotations": 20,
+    "tblComments": 20,
+    "tblCustOrganizations": 20,
+    "tblDroneFlightRequests": 20,
+    "tblDroneFlights": 20,
+    "tblFileFormatMaster": 20,
+    "tblFileMetadata": 20,
+    "tblInvitationTokens": 20,
+    "tblMeasurements": 20,
+    "tblOrthomosaicImages": 20,
+    "tblProjects": 20,
+    "tblReports": 20,
+    "tblRoleMaster": 20,
+    "tblThreeDModels": 20,
+    "tblUserMaster": 20,
+    "tblUserRoles": 20
+  },
+  "run_id": "20260508-085042Z-57963cd0",
+  "schema_version": 1,
+  "source_hashes": {
+    "schema_sha256": "d77a8b52b190048bc655db1d2f5ea0f0807cc7435f87263a5ed3d27981c72864",
+    "skills_sha256": "c49b5071c0806cf714588f020949efa38631a09910c9e9cbc53c24f43ec6c9db",
+    "spec_sha256": "8f9f07cd24d8f796b28d7349de2205497fc8aea11695da845a06a465c30bb5c7"
+  }
+}
