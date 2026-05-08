@@ -5,7 +5,7 @@
 **From a database schema, produce a checked-in data contract and a portable skill that any capable language model can follow to generate constraint-valid synthetic data.**
 
 [![apiVersion](https://img.shields.io/badge/contract-sdg--skill.io%2Fv1-7b1fa2)](./schemas/contract-v1.schema.json)
-[![Tests](https://img.shields.io/badge/tests-304%20passing-success)](#run-the-tests)
+[![Tests](https://img.shields.io/badge/tests-333%20passing-success)](#run-the-tests)
 [![Reportcard](https://img.shields.io/badge/grade-B%2B-388e3c)](./reportcard.md)
 [![Python](https://img.shields.io/badge/python-3.11%2B-1976d2)](./pyproject.toml)
 [![Node](https://img.shields.io/badge/node-20%2B-43853d)](./ui/package.json)
@@ -131,9 +131,9 @@ PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard validate specs.md
 
 The validator checks the YAML against [`schemas/contract-v1.schema.json`](./schemas/contract-v1.schema.json) (JSON Schema Draft 2020-12). A clean exit means the contract has the right shape, the SHA pin matches the DDL bytes, and every generator name resolves to a known pack.
 
-### 4. Compose, generate, validate — the path that uses the authored `specs.md`
+### 4. Compose, generate, validate (verb by verb)
 
-The three production verbs each run on their own, and this is the path that actually consumes the contract authored in step 2. Use it whenever an authored `specs.md` exists.
+Each verb runs on its own. Together they consume the authored `specs.md` and produce the run trio (skill, CSVs, validation report). Step 5 chains the three into a single `demo` invocation; step 4 is useful for CI scripts that need step-level control.
 
 **4a. Compose the skill.**
 
@@ -143,7 +143,20 @@ RUN_DIR=runs/$(date +%s)
 uv run sdg-skill compose schema.sql --spec specs.md --out "$RUN_DIR/skills.md"
 ```
 
-`compose --spec` loads the authored `specs.md`, validates it against [`schemas/contract-v1.schema.json`](./schemas/contract-v1.schema.json), verifies `spec.schema_reference.sha256` against the supplied DDL when present, then folds the rich grammar (per-column generators, distributions, null_rates, PII tags, do_not_invent FK markers, llm directives, banned list) into the rendered `skills.md`. The authored contract is also copied verbatim into `$RUN_DIR/specs.md` so step 4c reads what the team authored. `compose_meta.json` carries the authored contract's SHA-256 under `contract_sha256`, so provenance captures the contract that drove the run.
+`compose --spec` does three things:
+
+1. Loads the authored `specs.md` and validates it against [`schemas/contract-v1.schema.json`](./schemas/contract-v1.schema.json).
+2. Verifies `spec.schema_reference.sha256` against the supplied DDL when the pin is present.
+3. Folds the rich grammar into the rendered `skills.md`:
+   - per-column generators
+   - distributions
+   - null rates
+   - PII tags (`is_pii`, `policy`)
+   - `do_not_invent` FK markers
+   - `llm` directives
+   - `banned:` list
+
+The authored contract is also copied verbatim into `$RUN_DIR/specs.md` so step 4c reads what the team authored. `compose_meta.json` carries the authored contract's SHA-256 under `contract_sha256`, so provenance captures the contract that drove the run.
 
 **4b. Run the language model.**
 
@@ -164,7 +177,7 @@ Phase 0 ships the `vertex` provider only (Gemini 3 Flash Preview at `GOOGLE_CLOU
 uv run sdg-skill validate "$RUN_DIR/"
 ```
 
-Ten release gates run in pure Python: row counts, FK orphans, uniques, enum membership, exclusive-parent rules, scoped URLs, distributions, null rates, skill-file structure, and content safety. The orchestrator walks G01..G10 in order and emits a typed pass / fail / skip per gate. A scope-skip is the right answer for a contract that does not declare the relevant block (for example, G05 skips when no `xor_parent` block is present). Any failed gate blocks the run; the report names the gate, the table, and the offending rows.
+Ten release gates run in pure Python: row counts, FK orphans, uniques, enum membership, exclusive-parent rules, scoped URLs, distributions, null rates, skill-file structure, and content safety. The orchestrator walks G01..G10 in order and emits one of three outcomes per gate — `pass`, `fail`, or `skip`. A `skip` (also called a *scope-skip*) is the right answer when the contract does not declare the gate's input — for example, G05 skips when no `xor_parent` block is present. Any `fail` blocks the run; the report names the gate, the table, and the offending rows.
 
 ### 5. Quick-start one-shot — `demo`
 
@@ -219,7 +232,11 @@ make test               # original Phase-0 skill-runtime tests
 make authoring-test     # unit + integration + Playwright e2e (see note below)
 ```
 
-Current state: **304 tests passing** (303 offline + 1 network-gated probe). One demo at `docs/demos/2026-05-07-delta-astra/` replays offline with zero network egress. A live Vertex eval row per fleet schema lives in [`evals/history.jsonl`](./evals/history.jsonl); the regenerated summary lives in [`docs/eval-report.md`](./docs/eval-report.md).
+Current state: **333 tests passing** (332 offline + 1 network-gated probe).
+
+One demo at `docs/demos/2026-05-07-delta-astra/` replays offline with zero network egress. The committed artifacts predate commit `2ef551d` (the contract-wiring landing) and use the placeholder `specs.md`; a fresh rich-contract demo is the next milestone.
+
+Live Vertex eval rows for two fleet schemas (`toy_2tables` and `delta_astra`) live in [`evals/history.jsonl`](./evals/history.jsonl); the third schema (`library`) lands when the next live demo runs. The regenerated summary lives in [`docs/eval-report.md`](./docs/eval-report.md).
 
 The Playwright e2e suite under `tests/e2e/` is opt-in: it needs `pytest-playwright` and a local Chromium. A one-time setup is `uv add --group dev pytest-playwright` followed by `uv run playwright install chromium`. The 304 number above does not include those e2e tests.
 
