@@ -68,15 +68,15 @@ That is everything needed to run the authoring tool locally. No database, no clo
 
 ## Working directory and `uv run`
 
-**Every command in this guide runs from the repository root** — the directory that contains `pyproject.toml`, `Makefile`, and the project's `schema.sql`. `cd` there once at the start of a session and stay there:
+**Every command in this guide runs from the repository root** — the directory that contains `pyproject.toml`, `Makefile`, and the project's `schema.sql`. The rest of the guide assumes that working directory:
 
 ```bash
 cd /path/to/sdg-skill          # the repo root; replace with the local clone path
 ```
 
-**Always prefix `sdg-skill` invocations with `uv run`.** A globally installed `sdg-skill` (for example, from an old `pip install --user`) can be on `PATH` ahead of the repo's `.venv` binary and silently lacks newer subcommands. `uv run` forces the repo's venv, which has the current command surface.
+**Always prefix `sdg-skill` commands with `uv run`.** A globally installed `sdg-skill` (for example, from an old `pip install --user`) can sit on `PATH` ahead of the repo's `.venv` binary and silently lack newer subcommands. `uv run` forces the repo's venv, which carries the current command surface.
 
-Every code block below is annotated with `# in: <repo root>` for clarity. Do not `cd` into `backend/`, `cli/`, or `ui/` — the commands set `PYTHONPATH` themselves.
+Every code block below carries a `# in: <repo root>` label. There is no need to `cd` into `backend/`, `cli/`, or `ui/` — the commands set `PYTHONPATH` themselves.
 
 ---
 
@@ -88,9 +88,9 @@ Put the project's `schema.sql` at the repo root, beside `pyproject.toml`. The DD
 
 ### 2. Author `specs.md`
 
-Three ways, pick one.
+Three options. Any one of them is enough.
 
-**Web UI (recommended for first-time authoring).** In two terminals, both at the repo root:
+**Web UI (recommended for first-time authoring).** Two terminals, both at the repo root:
 
 ```bash
 # in: <repo root>   — Terminal 1 (backend)
@@ -102,7 +102,7 @@ PYTHONPATH=backend uv run uvicorn sdg_skill_authoring.api:app --reload --port 80
 make ui-dev
 ```
 
-Open `http://127.0.0.1:5173`. Drop a `schema.sql`, fill three short forms, validate, save. The form is generated from the JSON Schema, so every field is documented and validated automatically.
+The UI lives at `http://127.0.0.1:5173`. The flow: drop a `schema.sql`, fill three short forms, validate, save. The form is generated from the JSON Schema, so every field carries documentation and is validated automatically.
 
 **CLI wizard.** Interactive prompts:
 
@@ -120,7 +120,7 @@ PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard init \
   schema.sql --non-interactive answers.json --output specs.md
 ```
 
-**Manual.** Copy [`docs/specs-template.md`](./docs/specs-template.md) beside `schema.sql`. Fill every `<placeholder>`. Delete any optional blocks that are not needed. A working filled reference lives at [`examples/delta-astra/expected-specs.md`](./examples/delta-astra/expected-specs.md).
+**Manual.** Steps: copy [`docs/specs-template.md`](./docs/specs-template.md) beside `schema.sql`, fill every `<placeholder>`, delete any optional blocks that are not needed. A working filled reference lives at [`examples/delta-astra/expected-specs.md`](./examples/delta-astra/expected-specs.md).
 
 ### 3. Validate the contract
 
@@ -174,9 +174,9 @@ runs/<run-id>/
 
 ## What changes when
 
-- **The DDL changes.** Edit `schema.sql`. Refresh `spec.schema_reference.sha256` in the contract (`sha256sum schema.sql`). The validator refuses to compose otherwise.
-- **A column needs a different distribution or PII tag.** Edit `specs.md` only. Re-validate. Re-compose. The DDL stays untouched.
-- **The grammar is missing a field needed for a project.** Raise it as an issue rather than inventing a key — the JSON Schema rejects unknown keys, and that rejection is the contract.
+- **The DDL changes.** The next steps: edit `schema.sql`, then refresh `spec.schema_reference.sha256` in the contract (`sha256sum schema.sql`). The validator refuses to compose otherwise.
+- **A column needs a different distribution or PII tag.** `specs.md` is the only file that needs editing. Re-validate, then re-compose. The DDL stays untouched.
+- **The grammar is missing a field needed for a project.** The right path is to raise an issue rather than invent a key — the JSON Schema rejects unknown keys, and that rejection is the contract.
 
 ---
 
@@ -184,12 +184,14 @@ runs/<run-id>/
 
 ```bash
 # in: <repo root>
-make authoring-test     # unit + integration + Playwright e2e
 make authoring-unit     # unit only (sub-second)
 make test               # original Phase-0 skill-runtime tests
+make authoring-test     # unit + integration + Playwright e2e (see note below)
 ```
 
-Current state: **304 tests passing** (303 offline + 1 network-gated probe). One demo at `docs/demos/2026-05-07-delta-astra/` replays offline with zero network egress.
+Current state: **304 tests passing** (303 offline + 1 network-gated probe). One demo at `docs/demos/2026-05-07-delta-astra/` replays offline with zero network egress. A live Vertex eval row per fleet schema lives in [`evals/history.jsonl`](./evals/history.jsonl); the regenerated summary lives in [`docs/eval-report.md`](./docs/eval-report.md).
+
+The Playwright e2e suite under `tests/e2e/` is opt-in: it needs `pytest-playwright` and a local Chromium. A one-time setup is `uv add --group dev pytest-playwright` followed by `uv run playwright install chromium`. The 304 number above does not include those e2e tests.
 
 ---
 
@@ -224,9 +226,10 @@ A run is green only when every applicable gate passes.
 | `patterns/column_patterns.yml`      | Data-driven catalogue: column-name regex → suggested generator. |
 | `examples/delta-astra/`             | A realistic 16-table PostgreSQL example with a golden contract. |
 | `examples/schemas/`                 | Toy and library schemas used by the test suite. |
+| `evals/history.jsonl`               | Append-only fleet eval log. One row per fleet schema, regenerated into `docs/eval-report.md` on every `eval` or `demo` run. |
 | `tests/unit/`                       | Schema, parser, pattern, composer, validator coverage. |
 | `tests/integration/`                | FastAPI + CLI end-to-end. |
-| `tests/e2e/`                        | Playwright scenarios. |
+| `tests/e2e/`                        | Playwright scenarios (opt-in; needs `pytest-playwright`). |
 | `docs/specs-template.md`            | Universal `specs.md` fill-in template. |
 | `docs/specs-astra-filled-example.md`| Aspirational filled example (schema-validated reference is `examples/delta-astra/expected-specs.md`). |
 | `docs/decisions.md`                 | Architecture decision records. |
