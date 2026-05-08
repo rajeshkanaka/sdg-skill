@@ -54,3 +54,6 @@ evals/runs/
 # Auto-added by Claude Code log-user-prompt-v2
 user_prompt.md
 .firecrawl/
+
+# Playwright MCP browser cache (auto-created by Chromium during e2e tests)
+.playwright-mcp/

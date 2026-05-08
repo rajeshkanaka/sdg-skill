@@ -5,7 +5,7 @@
 **From a database schema, produce a checked-in data contract and a portable skill that any capable language model can follow to generate constraint-valid synthetic data.**
 
 [![apiVersion](https://img.shields.io/badge/contract-sdg--skill.io%2Fv1-7b1fa2)](./schemas/contract-v1.schema.json)
-[![Tests](https://img.shields.io/badge/tests-333%20passing-success)](#run-the-tests)
+[![Tests](https://img.shields.io/badge/tests-340%20passing-success)](#run-the-tests)
 [![Reportcard](https://img.shields.io/badge/grade-B%2B-388e3c)](./reportcard.md)
 [![Python](https://img.shields.io/badge/python-3.11%2B-1976d2)](./pyproject.toml)
 [![Node](https://img.shields.io/badge/node-20%2B-43853d)](./ui/package.json)
@@ -58,8 +58,9 @@ Prerequisites: Python 3.11+, Node 20+, [`uv`](https://github.com/astral-sh/uv), 
 git clone https://github.com/rajeshkanaka/sdg-skill.git
 cd sdg-skill
 
-make install        # backend + tests
-make ui-install     # UI deps (pnpm install in ui/)
+make install                       # backend + tests
+make ui-install                    # UI deps (pnpm install in ui/)
+uv run playwright install chromium # browser engine for the e2e suite (~200 MB; one-time)
 ```
 
 That is everything needed to run the authoring tool locally. No database, no cloud account.
@@ -232,7 +233,7 @@ make test               # original Phase-0 skill-runtime tests
 make authoring-test     # unit + integration + Playwright e2e (see note below)
 ```
 
-Current state: **333 tests passing** (332 offline + 1 network-gated probe).
+Current state: **340 tests passing** (333 unit + integration, 7 Playwright e2e against a real Chromium browser, 1 network-gated Vertex probe skipped without `SDG_SKILL_RUN_NETWORK_TESTS=1`).
 
 Two committed Delta Astra demos sit under [`docs/demos/`](./docs/demos/):
 
@@ -241,7 +242,7 @@ Two committed Delta Astra demos sit under [`docs/demos/`](./docs/demos/):
 
 Live Vertex eval rows for two fleet schemas (`toy_2tables` and `delta_astra`) live in [`evals/history.jsonl`](./evals/history.jsonl); the third schema (`library`) and a row matching the post-wiring demo land when the eval runner is next exercised. The regenerated summary lives in [`docs/eval-report.md`](./docs/eval-report.md).
 
-The Playwright e2e suite under `tests/e2e/` is opt-in: it needs `pytest-playwright` and a local Chromium. A one-time setup is `uv add --group dev pytest-playwright` followed by `uv run playwright install chromium`. The 304 number above does not include those e2e tests.
+The Playwright e2e suite under `tests/e2e/` runs as part of the default sweep. After `make install`, a one-time `uv run playwright install chromium` downloads the browser engine; subsequent runs reuse it. The harness boots `uvicorn` on port 8000 and a `vite preview` on port 4173 automatically, drives them with Chromium, and tears them down at the end of the session.
 
 ---
 
@@ -279,7 +280,7 @@ A run is green only when every applicable gate passes.
 | `evals/history.jsonl`               | Append-only fleet eval log. One row per fleet schema, regenerated into `docs/eval-report.md` on every `eval` or `demo` run. |
 | `tests/unit/`                       | Schema, parser, pattern, composer, validator coverage. |
 | `tests/integration/`                | FastAPI + CLI end-to-end. |
-| `tests/e2e/`                        | Playwright scenarios (opt-in; needs `pytest-playwright`). |
+| `tests/e2e/`                        | Playwright scenarios. Boot uvicorn + vite preview, drive Chromium. Run by `make authoring-e2e` and the default `pytest` sweep. |
 | `docs/specs-template.md`            | Universal `specs.md` fill-in template. |
 | `docs/specs-astra-filled-example.md`| Aspirational filled example (schema-validated reference is `examples/delta-astra/expected-specs.md`). |
 | `docs/decisions.md`                 | Architecture decision records. |

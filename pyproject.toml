@@ -28,12 +28,26 @@ llm = [
     "openai>=1.50",
     "httpx>=0.27",
 ]
+authoring = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "python-multipart>=0.0.9",
+    "ruamel.yaml>=0.18",
+    "pydantic>=2.7",
+]
 dev = [
     "pytest>=8.0",
     "pytest-cov>=5.0",
+    "pytest-playwright>=0.5",
     "ruff>=0.6",
     "mypy>=1.10",
     "types-PyYAML",
+    # Authoring-tool deps are pulled in for tests.
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "python-multipart>=0.0.9",
+    "ruamel.yaml>=0.18",
+    "pydantic>=2.7",
 ]
 
 [project.scripts]
