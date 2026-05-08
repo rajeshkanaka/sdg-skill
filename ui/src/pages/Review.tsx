@@ -260,7 +260,7 @@ export function ReviewPage() {
             onClick={downloadSpecs}
             disabled={!yamlPreview}
           >
-            Save to ./specs.md
+            Download specs.md
           </button>
           <button className="btn-ghost" onClick={() => setPage("tables")}>
             ← Back to tables
