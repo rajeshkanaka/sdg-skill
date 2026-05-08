@@ -338,6 +338,17 @@ Three "Path B+ → A−" increments are still on the books: reproducibility (`se
 - [ ] **T47** Distribution overrides DSL (`overrides.yaml` folded into composer).
 - [ ] **T48** First public release `v0.4.0`.
 
+## Phase F — wire-authored-specs (closed)
+
+- [x] **T49** Wire authored `specs.md` into composer + demo end-to-end (ADR-015).
+  Closes the architectural disconnect documented in
+  `docs/plans/INVESTIGATION-spec-runtime-disconnect.md`. Lands
+  `sdg_skill/composer/contract_loader.py`, `compose --spec`,
+  `demo --spec / --no-spec`, the `Contract directives` template block,
+  the per-column `Contract hints` table, and provenance hashing of the
+  authored bytes. Fixes follow-up newline bug from v5 review (F1).
+  *(done 2026-05-08, commits `2ef551d`..HEAD)*
+
 ---
 
 ## Phase-0 critical path (24-hour budget)

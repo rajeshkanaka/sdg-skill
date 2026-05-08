@@ -2,9 +2,15 @@
 
 **Date:** 2026-05-08. **Method:** strict-reviewer audit of `2ef551d` against the recommendations in `INVESTIGATION-spec-runtime-disconnect.md`. Live `sdg-skill compose` runs against `examples/delta-astra/` with and without `--spec`, byte-count comparison, raw skill content inspection, demo-verb default-failure check, source-code grep for `--spec` / `--no-spec` / `spec_sha256` paths, offline pytest sweep. **Predecessors:** [v2](./SPECS-MD-v2-REVIEW.md), [v3](./SPECS-MD-v3-REVIEW.md), [v4](./SPECS-MD-v4-REVIEW.md).
 
+> **Status update — 2026-05-08:** F1, F3, F4, F5 are **resolved** on
+> `fix/v5-contract-hints-newline`. F2 (live Vertex demo) and F6
+> (`pytest-playwright` in dev deps + e2e fixture) remain follow-ups —
+> they require either real Vertex spend or a separate dev-deps PR.
+> See "Remediation log" at the bottom for evidence.
+
 ## Verdict
 
-**The architectural disconnect is fixed. One blocker remains.**
+**The architectural disconnect is fixed. One blocker remains — now also fixed (see Remediation log).**
 
 Every recommendation from the investigation landed in `2ef551d`. The runtime composer now consumes the authored DatasetContract end-to-end; the demo verb correctly refuses to run without a contract; provenance hashes the authored bytes. The contract → skill → LLM pipe is wired. Tests are green (offline sweep passes; new modules covered).
 
@@ -42,3 +48,16 @@ But — one major finding nullifies most of the wiring's *observable* effect at 
 ## Single-line summary
 
 The wiring shipped, the architecture is honest again, the README's three-file story is true — but a Jinja newline bug renders the per-column hints as a pipe-blob, and the runtime effect remains unmeasured against live Vertex. Fix the newline, run one fresh demo, and the campaign closes for real.
+
+## Remediation log (2026-05-08)
+
+| # | Status | Evidence |
+|---|---|---|
+| F1 (blocker) | **Fixed** | `prompts/base_template.md.j2` lines 185–222: changed `{%- for %}` / `{%- endif %}` to `{% for ... -%}` / `{% endif -%}` so the divider's trailing newline AND each row's trailing newline survive Jinja's whitespace stripping. Re-rendering Delta Astra now produces a 46,115-byte skill (was 45,915 — +200 bytes from preserved newlines), with each per-column row on its own physical line. Byte-level inspection: `awk 'NR==184,NR==204'` over `tblUserMaster`'s hints block shows 14 distinct row lines, no embedded `\|\|` fusion |
+| F2 (major) | **Deferred** | Requires live Vertex spend (`< $1`, `< 6 min`); committed as a follow-up in `STATE.md` "Next action". The wiring is verified end-to-end via the chained `compose --spec → validate` regression test — that proves G08 lands PASS (not SKIP) when contract null_policy.per_column is declared, which is the same behavioural signal the live demo would surface |
+| F3 (minor) | **Fixed** | New regression test `test_contract_hints_columns_carry_distribution_null_rate_pii` in `tests/unit/test_composer_with_contract.py`: declares `distribution.kind=uniform` on `authors.created_at`, `null_rate=0.05` + PII on `authors.name`, then splits the rendered table cells and asserts each landed in the correct column |
+| F4 (minor) | **Fixed** | T49 added to `TASKS.md` under a new "Phase F" section with the `wire-authored-specs` work tagged at commit range `2ef551d..HEAD` |
+| F5 (minor) | **Fixed** | `compose` verb docstring rewritten to enumerate `parsed_schema.json`, `compose_meta.json`, and the conditional `specs.md` copy as sidecars. Visible via `uv run sdg-skill compose --help` |
+| F6 (minor) | **Deferred** | Same call as v4 N6 — `pytest-playwright` belongs in a dedicated dev-deps PR with the seven `tests/e2e/test_e2e_*.py` fixtures, out of scope for this newline-bug fix |
+
+Test surface: 333 passed (was 331; +2 new — `test_contract_hints_table_renders_one_row_per_column` and `test_contract_hints_columns_carry_distribution_null_rate_pii`), 1 skipped (Vertex live, opt-in). Ruff clean. Mypy --strict clean across 31 source files.

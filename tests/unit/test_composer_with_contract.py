@@ -67,7 +67,7 @@ def _toy_contract(raw_sql: str) -> dict:
                             "pii": {"is_pii": True, "policy": "synthetic"},
                             "null_rate": 0.05,
                         },
-                        "joined_on": {
+                        "created_at": {
                             "generator": "core.timestamp_recent",
                             "distribution": {
                                 "kind": "uniform",
@@ -210,6 +210,130 @@ def test_compose_without_contract_is_unchanged(schema_toy: Path) -> None:
     # Meta has a contract_sha256 key set to None (or absent), but never
     # a fake string — and spec_hash stays the rendered-skill hash.
     assert meta.get("contract_sha256") in (None, "")
+
+
+def _extract_contract_hints_block(rendered: str, table: str) -> list[str]:
+    """Return the raw physical lines of the Contract hints table for ``table``.
+
+    The table is identified by the ``### <table>`` heading and the
+    immediately-following ``**Contract hints**`` marker. We slice from the
+    header row of the table through the line before the next blank line
+    or section break — so the caller can count physical lines and assert
+    one row per column.
+    """
+    lines = rendered.splitlines()
+    in_table = False
+    seen_hints = False
+    block: list[str] = []
+    for line in lines:
+        if line.startswith(f"### {table}"):
+            in_table = True
+            continue
+        if not in_table:
+            continue
+        if line.startswith("### "):
+            break
+        if line.startswith("**Contract hints**"):
+            seen_hints = True
+            continue
+        if not seen_hints:
+            continue
+        if line.startswith("| Column |") or line.startswith("|--------"):
+            block.append(line)
+            continue
+        if line.startswith("| `"):
+            block.append(line)
+            continue
+        if block and not line.strip():
+            break
+    return block
+
+
+def test_contract_hints_table_renders_one_row_per_column(schema_toy: Path) -> None:
+    """Regression for v5 review F1: every per-column hint row must land on its
+    own physical line. Before the fix, the Jinja `{%- ... -%}` chain in the
+    hints loop consumed both the divider's trailing newline and each row's
+    trailing newline, so 3 columns × 3 rows would render as one wall-of-pipe
+    line and the LLM would not see a renderable table."""
+    raw_sql = schema_toy.read_text(encoding="utf-8")
+    parsed = parse_schema(raw_sql)
+    contract = _toy_contract(raw_sql)
+    text, _meta = compose(parsed, raw_sql, contract=contract)
+
+    # ``authors`` declares 3 column specs in the toy contract: id, name,
+    # joined_on. After header + divider, we expect 3 data rows on their own
+    # lines — five physical lines total.
+    block = _extract_contract_hints_block(text, "authors")
+    assert block, "Contract hints block for tblFoo not found in render"
+    assert block[0].startswith("| Column |"), block[0]
+    assert block[1].startswith("|--------"), block[1]
+    data_rows = block[2:]
+    assert len(data_rows) == 3, (
+        f"Expected one row per declared column (3 for `authors`); "
+        f"got {len(data_rows)} physical line(s). This is the v5 F1 newline "
+        f"regression — every row collapsed onto one line.\nBlock: {block!r}"
+    )
+    for row in data_rows:
+        # Each row must look like a single Markdown table row, not a
+        # concatenation. We check there is no embedded `||` (which would
+        # mean two rows fused at the boundary).
+        assert "||" not in row, f"Row contains embedded `||` — rows are fused: {row!r}"
+
+    # ``posts`` declares 4 column specs: id, author_id, title, status.
+    posts_block = _extract_contract_hints_block(text, "posts")
+    posts_rows = posts_block[2:]
+    assert len(posts_rows) == 4, (
+        f"Expected 4 rows for `posts`; got {len(posts_rows)}. "
+        f"Block: {posts_block!r}"
+    )
+
+
+def test_contract_hints_columns_carry_distribution_null_rate_pii(
+    schema_toy: Path,
+) -> None:
+    """v5 review F3: prove the renderer surfaces distribution / null_rate / PII
+    columns when the contract declares them. Before this test the only fields
+    exercised end-to-end were generator + do_not_invent — the others were
+    template branches with no pinning coverage."""
+    raw_sql = schema_toy.read_text(encoding="utf-8")
+    parsed = parse_schema(raw_sql)
+    contract = _toy_contract(raw_sql)
+    text, _meta = compose(parsed, raw_sql, contract=contract)
+
+    block = _extract_contract_hints_block(text, "authors")
+    plain_block = [_unescape(line) for line in block]
+    # Columns: | Column | Generator | Distribution | Null rate | PII | Other |
+    name_row = next(r for r in plain_block if "`name`" in r)
+    joined_row = next(r for r in plain_block if "`created_at`" in r)
+
+    # name: pii synthetic, null_rate 0.05, no distribution, no other.
+    name_cells = [c.strip() for c in name_row.split("|")]
+    # split on '|' yields ['', ' `name` ', ' `core.full_name` ', ' — ',
+    #                     ' 0.05 ', ' is_pii=true, policy=`synthetic` ',
+    #                     ' — ', '']
+    assert "core.full_name" in name_cells[2]
+    assert name_cells[3] == "—", (
+        f"Distribution column should be em-dash (no distribution declared "
+        f"on authors.name); got {name_cells[3]!r} in row {name_row!r}"
+    )
+    assert name_cells[4] == "0.05", (
+        f"Null rate cell should be 0.05; got {name_cells[4]!r} " f"in row {name_row!r}"
+    )
+    assert "is_pii=true" in name_cells[5]
+    assert "synthetic" in name_cells[5]
+
+    # joined_on: distribution.kind=uniform, no null_rate, no pii.
+    joined_cells = [c.strip() for c in joined_row.split("|")]
+    assert joined_cells[3] == "uniform", (
+        f"Distribution column should carry the kind; got {joined_cells[3]!r} "
+        f"in row {joined_row!r}"
+    )
+    assert (
+        joined_cells[4] == "—"
+    ), f"Null rate column should be em-dash; got {joined_cells[4]!r}"
+    assert (
+        joined_cells[5] == "—"
+    ), f"PII column should be em-dash; got {joined_cells[5]!r}"
 
 
 def test_compose_from_file_with_contract_smoke(schema_toy: Path) -> None:

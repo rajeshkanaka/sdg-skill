@@ -186,7 +186,23 @@ def compose(
         False, "--no-validate", help="Skip the G09 well-formed check after rendering."
     ),
 ) -> None:
-    """Compose a generated skills.md prompt artifact from a PostgreSQL schema.sql."""
+    """Compose a generated skills.md prompt artifact from a PostgreSQL schema.sql.
+
+    Sidecars written into the same directory as the skills.md output:
+
+    - parsed_schema.json — the structured ParsedSchema (consumed later by
+      `generate --parsed-schema` so generation stays deterministic).
+    - compose_meta.json — schema_hash, spec_hash, contract_sha256 (when
+      `--spec` is used), table count, byte size — the provenance breadcrumb.
+    - specs.md — when `--spec` is supplied, the authored YAML is copied
+      verbatim alongside the generated skills.md (unless `--out` is itself
+      named specs.md, in which case the copy is skipped to avoid clobber).
+
+    The default output destination when `--out` is omitted is
+    `runs/<run-id>/specs.md` (Phase-0 path); this is the legacy filename.
+    The post-pivot canonical artefact name is `skills.md` — pass
+    `--out runs/<run-id>/skills.md` to land it there explicitly.
+    """
 
     raw = schema_path.read_bytes()
     if b"\x00" in raw:

@@ -182,9 +182,9 @@ entirely.
 
 | Column | Generator | Distribution | Null rate | PII | Other |
 |--------|-----------|--------------|-----------|-----|-------|
-{%- for col in table.columns %}
+{% for col in table.columns -%}
 {%- set cspec = table_col_specs.get(col.name) -%}
-{%- if cspec %}
+{%- if cspec -%}
 {%- set gen = cspec.get('generator') or '—' -%}
 {%- set dist = cspec.get('distribution') -%}
 {%- set null_rate = cspec.get('null_rate') -%}
@@ -218,8 +218,8 @@ entirely.
 {%- else -%}—{%- endif -%}
 {%- endset -%}
 | `{{ col.name | safe_md }}` | `{{ gen | safe_md }}` | {{ dist_str }} | {{ null_str }} | {{ pii_str }} | {{ other_str }} |
-{%- endif %}
-{%- endfor %}
+{% endif -%}
+{% endfor -%}
 {%- endif %}
 
 {% if table.primary_key -%}
