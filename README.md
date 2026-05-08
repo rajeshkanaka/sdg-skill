@@ -20,6 +20,10 @@ A short guide for any project team that wants realistic, constraint-valid synthe
 
 A tool that turns a PostgreSQL DDL file plus a small YAML contract into a portable AI skill. A capable language model follows that skill to emit CSV seed data, table by table. A pure-Python validator then checks the output against ten release gates, so a run is either fully green or it stops.
 
+## Use it for any project
+
+`sdg-skill` is a clone-and-use tool. Drop a project's `schema.sql` at the repo root (gitignored), author its `specs.md`, run the four verbs from this directory. One clone hosts as many project schemas as needed; each run lands under `runs/<run-id>/`.
+
 ## Three files, one job each
 
 | File | Role | Author |
@@ -63,7 +67,22 @@ make ui-install                    # UI deps (pnpm install in ui/)
 uv run playwright install chromium # browser engine for the e2e suite (~200 MB; one-time)
 ```
 
-That is everything needed to run the authoring tool locally. No database, no cloud account.
+That is everything needed to run the authoring tool locally. No database needed.
+
+---
+
+## Vertex AI configuration
+
+Export these four environment variables to point `sdg-skill generate` and `sdg-skill demo` at the team's existing Vertex AI setup:
+
+```bash
+export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"   # path to the service-account JSON
+export GOOGLE_GENAI_USE_VERTEXAI=1
+export GOOGLE_CLOUD_LOCATION="global"
+export GOOGLE_CLOUD_PROJECT="<gcp-project-id>"           # the team's GCP project ID
+```
+
+`key.json`, `*-key.json`, and `*.serviceaccount.json` at the repo root are already gitignored.
 
 ---
 
@@ -121,7 +140,11 @@ PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard init \
   schema.sql --non-interactive answers.json --output specs.md
 ```
 
+A reference at [`examples/delta-astra/answers.json`](./examples/delta-astra/answers.json) shows the expected shape of the answers file.
+
 **Manual.** Steps: copy [`docs/specs-template.md`](./docs/specs-template.md) beside `schema.sql`, fill every `<placeholder>`, delete any optional blocks that are not needed. A working filled reference lives at [`examples/delta-astra/expected-specs.md`](./examples/delta-astra/expected-specs.md).
+
+Available generator packs live in [`patterns/column_patterns.yml`](./patterns/column_patterns.yml). Three namespaces ship today: `core.*` (uuid, email, name, timestamp), `india.*` (Indian phone, PIN, city), `medical.*` (HIPAA-aware). Add a new namespace by appending entries with `generator: <namespace>.<name>`.
 
 ### 3. Validate the contract
 
@@ -169,7 +192,7 @@ uv run sdg-skill generate "$RUN_DIR/skills.md" \
   --provider vertex
 ```
 
-Phase 0 ships the `vertex` provider only (Gemini 3 Flash Preview at `GOOGLE_CLOUD_LOCATION="global"`; see ADR-014). `anthropic`, `openai`, and `ollama` are reserved for Phase 1; the CLI rejects them with a typed Phase-1 message. The four `GOOGLE_*` env vars from ADR-014 must be exported in the shell first. The model emits one block of rows per table, in foreign-key-aware topological order, with parent-pool propagation across the topo walk. `manifest.json` and `provenance.json` land in `$RUN_DIR/`.
+Currently `vertex` is the only wired provider (Gemini 3 Flash Preview at `GOOGLE_CLOUD_LOCATION="global"`; see ADR-014). `anthropic`, `openai`, and `ollama` are reserved for a future release; the CLI rejects them with a clear "not yet wired" message until then. The four `GOOGLE_*` env vars from the [Vertex AI configuration](#vertex-ai-configuration) section must be exported in the shell first. The model emits one block of rows per table, in foreign-key-aware topological order, with parent-pool propagation across the topo walk. `manifest.json` and `provenance.json` land in `$RUN_DIR/`.
 
 **4c. Validate the output.**
 
@@ -296,7 +319,7 @@ A run is green only when every applicable gate passes.
 | `specs.md` | The authored YAML `DatasetContract`. Closed grammar, JSON-Schema-validated. |
 | `skills.md` | The generated, versioned, hash-bound skill that the language model follows. |
 | **gate** | One of `G01`–`G10`. A run is green only when every applicable gate passes. |
-| **provider** | The language-model backend used at generation time. Phase 0 ships `vertex` only; `anthropic`, `openai`, and `ollama` are Phase 1 reservations and rejected with a typed message. |
+| **provider** | The language-model backend used at generation time. Currently `vertex` only. `anthropic`, `openai`, and `ollama` are reserved for a future release and rejected with a clear "not yet wired" message until then. |
 | **run** | One end-to-end invocation. Identified by `<UTC-date>-<UTC-time>Z-<8 hex>`. |
 
 ---
@@ -315,6 +338,19 @@ The runtime path is closed. The four CLI verbs are wired end-to-end:
 Authoring grammar covers metadata, a SHA-pinned schema reference, table and column shapes with FK relationships, a missingness-mechanism block, and a language-model directives block. The reportcard rates the shipped tool **B+** against universal-data-contract research; the next planned increments are reproducibility (`seed` and `idempotency`), a structured PII taxonomy, and validator severity tiers.
 
 Pointers: `STATE.md` (active work), `TASKS.md` (work breakdown), `PLAN.md` (rationale), [`docs/plans/`](./docs/plans/) (campaign and review docs), [`reportcard.md`](./reportcard.md) (current grade).
+
+---
+
+## Troubleshooting
+
+| Error | Likely cause | Fix |
+|---|---|---|
+| `MissingVertexEnvError` from `sdg-skill generate` | One of the four `GOOGLE_*` env vars is unset, or the file at `GOOGLE_APPLICATION_CREDENTIALS` is missing or unreadable | Re-export the four env vars from the [Vertex AI configuration](#vertex-ai-configuration) section |
+| `port 8000 already in use` when starting the backend | Another `uvicorn` process holds the port | `lsof -ti:8000 \| xargs kill` then retry, or pass `--port 8001` to `uvicorn` |
+| Schema parse fails on `CREATE EXTENSION ...` or non-PostgreSQL DDL | The parser ships PostgreSQL only today | Strip the unsupported statements from the DDL; for missing dialects, open an issue |
+| `--provider anthropic` (or `openai`, `ollama`) rejected | Only `vertex` is wired today | Use `vertex`, or wait for the future release |
+| `sdg-skill: command not found` after `make install` | A globally installed `sdg-skill` (for example, from an old `pip install --user`) sits on `PATH` ahead of the repo's `.venv` binary, or the install has not been run | Always prefix with `uv run` (`uv run sdg-skill ...`); rerun `make install` if the venv is stale |
+| `compose --spec` fails with `schema_reference.sha256 mismatch` | The DDL was edited after the contract was authored; the pin no longer matches the bytes | Re-run `sha256sum schema.sql` and update `spec.schema_reference.sha256` in the contract, then re-validate |
 
 ---
 
