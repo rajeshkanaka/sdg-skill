@@ -6,7 +6,7 @@
 
 Parses `schema.sql`, suggests generators per column, composes a contract-grammar-conformant `specs.md` (round-trip safe), and validates any YAML against `schemas/contract-v1.schema.json`.
 
-[![Status](https://img.shields.io/badge/status-tests%20green-success)](../docs/BUILD_REPORT.md)
+[![Status](https://img.shields.io/badge/status-tests%20green-success)](../README.md#run-the-tests)
 [![Contract](https://img.shields.io/badge/contract-sdg--skill.io%2Fv1-7b1fa2)](../schemas/contract-v1.schema.json)
 [![Python](https://img.shields.io/badge/python-3.11%2B-1976d2)](./pyproject.toml)
 [![Tests](https://img.shields.io/badge/tests-58%20passing-388e3c)](../tests/unit)
@@ -118,7 +118,7 @@ PYTHONPATH=backend pytest tests/unit          # 47 tests — parser, patterns, c
 PYTHONPATH=backend pytest tests/integration   # 10 tests — FastAPI TestClient end-to-end
 ```
 
-Test counts and pattern-coverage numbers are reported in [`../docs/BUILD_REPORT.md`](../docs/BUILD_REPORT.md).
+Test counts and pattern-coverage numbers are summarised in the root [README's "Run the tests" section](../README.md#run-the-tests).
 
 ---
 

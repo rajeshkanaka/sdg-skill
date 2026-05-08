@@ -4,9 +4,8 @@
 > This file documents the *intended future shape* of the contract: contract
 > identity (`id` / `version` / `status`), per-rule `severity` tiers, full
 > relationship integrity (`cardinality` / `orphan_policy` / `on_delete` /
-> `on_update`), `pii.kind` taxonomy. None of these fields ship in v1 yet
-> (see [`reportcard.md`](../reportcard.md), "Path B+ → A−"). The canonical,
-> CLI-emitted, schema-validated reference is
+> `on_update`), `pii.kind` taxonomy. None of these fields ship in v1 yet.
+> The canonical, CLI-emitted, schema-validated reference is
 > [`examples/delta-astra/expected-specs.md`](../examples/delta-astra/expected-specs.md);
 > reach for that one when a fresh project needs a working filled contract.
 >

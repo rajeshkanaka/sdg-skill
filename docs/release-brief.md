@@ -53,4 +53,3 @@
 - `docs/decisions.md` — architectural decision records (ADR-001 through ADR-014).
 - `docs/plans/AUTODRIVE-ESSENTIALS.md` — the campaign blueprint that closed the runtime path.
 - `docs/eval-report.md` — history (regenerated on every `python -m sdg_skill.eval.runner`).
-- `reportcard.md` — the contract-grammar grade.

@@ -6,7 +6,6 @@
 
 [![apiVersion](https://img.shields.io/badge/contract-sdg--skill.io%2Fv1-7b1fa2)](./schemas/contract-v1.schema.json)
 [![Tests](https://img.shields.io/badge/tests-340%20passing-success)](#run-the-tests)
-[![Reportcard](https://img.shields.io/badge/grade-B%2B-388e3c)](./reportcard.md)
 [![Python](https://img.shields.io/badge/python-3.11%2B-1976d2)](./pyproject.toml)
 [![Node](https://img.shields.io/badge/node-20%2B-43853d)](./ui/package.json)
 
@@ -108,9 +107,19 @@ Put the project's `schema.sql` at the repo root, beside `pyproject.toml`. The DD
 
 ### 2. Author `specs.md`
 
-Three options. Any one of them is enough.
+**Goal:** produce a file named `specs.md` at the repo root, beside `schema.sql`. That file is the contract — it says what the schema cannot (row counts, value ranges, distributions, PII tags, language-model directives). Every later step reads it from this exact location.
 
-**Web UI (recommended for first-time authoring).** Two terminals, both at the repo root:
+Three paths produce the same `specs.md`. Pick one:
+
+| Path | Best for | Effort |
+|---|---|---|
+| **A. Web UI** | First-time authoring; live validation while filling forms | 5–10 min |
+| **B. CLI wizard** | Repeat use or CI; comfortable in a terminal | 3–5 min |
+| **C. Manual edit** | Already familiar with the contract grammar | 5–15 min |
+
+#### Path A — Web UI (recommended for first-time authoring)
+
+Two terminals, both at the repo root.
 
 ```bash
 # in: <repo root>   — Terminal 1 (backend)
@@ -118,13 +127,28 @@ PYTHONPATH=backend uv run uvicorn sdg_skill_authoring.api:app --reload --port 80
 ```
 
 ```bash
-# in: <repo root>   — Terminal 2 (UI; the target cd's into ui/ internally)
+# in: <repo root>   — Terminal 2 (UI)
 make ui-dev
 ```
 
-The UI lives at `http://127.0.0.1:5173`. The flow: drop a `schema.sql`, fill three short forms, validate, save. The form is generated from the JSON Schema, so every field carries documentation and is validated automatically.
+Open `http://127.0.0.1:5173` and walk the three pages:
 
-**CLI wizard.** Interactive prompts:
+1. **Upload.** Drop the project's `schema.sql`. The parsed tables appear on the right.
+2. **Tables.** Fill one short form per table (row counts, per-column distributions, PII tags). Most fields auto-populate from the pattern catalogue based on column names.
+3. **Review.** Click **Validate** — green means the YAML passes the JSON Schema. Click **Download specs.md**.
+
+The browser saves `specs.md` to its default download folder (typically `~/Downloads/`). Move it to the repo root:
+
+```bash
+# in: <repo root>
+mv ~/Downloads/specs.md ./specs.md
+```
+
+That move is the only filesystem step the browser cannot do; from here the file is in the right place for steps 3, 4, and 5.
+
+#### Path B — CLI wizard
+
+Interactive prompts, written straight to disk at the repo root:
 
 ```bash
 # in: <repo root>
@@ -132,7 +156,9 @@ PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard init \
   schema.sql --output specs.md
 ```
 
-Or scripted, with answers from a JSON file (good for CI):
+The wizard reads `schema.sql`, asks one question per table, suggests defaults from the pattern catalogue, and writes the answers to `./specs.md`. Press Enter to accept each default.
+
+For CI or repeat runs, skip prompts and feed answers from a JSON file:
 
 ```bash
 # in: <repo root>
@@ -140,11 +166,26 @@ PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard init \
   schema.sql --non-interactive answers.json --output specs.md
 ```
 
-A reference at [`examples/delta-astra/answers.json`](./examples/delta-astra/answers.json) shows the expected shape of the answers file.
+A reference answers file lives at [`examples/delta-astra/answers.json`](./examples/delta-astra/answers.json).
 
-**Manual.** Steps: copy [`docs/specs-template.md`](./docs/specs-template.md) beside `schema.sql`, fill every `<placeholder>`, delete any optional blocks that are not needed. A working filled reference lives at [`examples/delta-astra/expected-specs.md`](./examples/delta-astra/expected-specs.md).
+#### Path C — Manual edit
 
-Available generator packs live in [`patterns/column_patterns.yml`](./patterns/column_patterns.yml). Three namespaces ship today: `core.*` (uuid, email, name, timestamp), `india.*` (Indian phone, PIN, city), `medical.*` (HIPAA-aware). Add a new namespace by appending entries with `generator: <namespace>.<name>`.
+```bash
+# in: <repo root>
+cp docs/specs-template.md ./specs.md
+```
+
+Open `./specs.md`, replace every `<placeholder>`, and delete any optional block that does not apply. A working filled reference lives at [`examples/delta-astra/expected-specs.md`](./examples/delta-astra/expected-specs.md).
+
+#### Available generator packs
+
+The contract picks each column's generator from a named pack. Three ship today:
+
+- `core.*` — uuid, email, name, timestamp
+- `india.*` — Indian phone, PIN code, city
+- `medical.*` — HIPAA-aware redaction patterns
+
+Browse the full catalogue at [`patterns/column_patterns.yml`](./patterns/column_patterns.yml). Add a new namespace by appending entries of shape `generator: <namespace>.<name>`.
 
 ### 3. Validate the contract
 
@@ -308,7 +349,6 @@ A run is green only when every applicable gate passes.
 | `docs/specs-astra-filled-example.md`| Aspirational filled example (schema-validated reference is `examples/delta-astra/expected-specs.md`). |
 | `docs/decisions.md`                 | Architecture decision records. |
 | `docs/plans/`                       | Campaign and review documents. |
-| `reportcard.md`                     | Coverage of the contract grammar versus research norms. |
 
 ---
 
@@ -335,9 +375,9 @@ The runtime path is closed. The four CLI verbs are wired end-to-end:
 | `validate` | Works (G01–G10)                    | pure-Python gates; refreshes manifest + provenance after the run |
 | `demo`     | Works (provider: vertex)           | chains compose → generate → validate; emits the full trio + summary |
 
-Authoring grammar covers metadata, a SHA-pinned schema reference, table and column shapes with FK relationships, a missingness-mechanism block, and a language-model directives block. The reportcard rates the shipped tool **B+** against universal-data-contract research; the next planned increments are reproducibility (`seed` and `idempotency`), a structured PII taxonomy, and validator severity tiers.
+Authoring grammar covers metadata, a SHA-pinned schema reference, table and column shapes with FK relationships, a missingness-mechanism block, and a language-model directives block. The next planned increments are reproducibility (`seed` and `idempotency`), a structured PII taxonomy, and validator severity tiers.
 
-Pointers: `STATE.md` (active work), `TASKS.md` (work breakdown), `PLAN.md` (rationale), [`docs/plans/`](./docs/plans/) (campaign and review docs), [`reportcard.md`](./reportcard.md) (current grade).
+Pointers: `STATE.md` (active work), `TASKS.md` (work breakdown), `PLAN.md` (rationale), [`docs/plans/`](./docs/plans/) (campaign and review docs).
 
 ---
 

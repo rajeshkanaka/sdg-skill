@@ -318,7 +318,7 @@ These phases were not numbered with `T<id>`s when planned, but they shipped and 
 - [x] **Phase E** — `C+ → B+` campaign: SHA-pinned `schema_reference`, `null_policy` with Rubin 1976 mechanism, `llm` directives block with auto-lifted FK `do_not_invent`. _(commits `640e838`, `c63536e`, `6439d4c`)_
 - [x] **Phase E follow-up** — template ↔ schema reconciliation gate at `tests/unit/test_template_round_trips.py`; aspirational filled example bannered; duplicate `schema/` directory removed. _(commit `22985ee`)_
 
-Three "Path B+ → A−" increments are still on the books: reproducibility (`seed` + `idempotency`), structured PII taxonomy (HIPAA-18 / GDPR Art 9 / Presidio entities), validator severity tiers. See `reportcard.md`.
+Three "Path B+ → A−" increments are still on the books: reproducibility (`seed` + `idempotency`), structured PII taxonomy (HIPAA-18 / GDPR Art 9 / Presidio entities), validator severity tiers.
 
 ---
 

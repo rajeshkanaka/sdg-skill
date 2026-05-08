@@ -12,7 +12,7 @@ A universal, fill-in `specs.md` template that pairs with any project's `schema.s
 
 The format is identical for every team. Only **values** are filled in. **Keys** are never invented. That discipline is what stops every team from inventing its own dialect.
 
-This template documents only fields the canonical schema accepts today. The list of *planned but not-yet-shipped* fields lives in [`reportcard.md`](../reportcard.md) ("Path B+ → A−"). A round-trip test (`tests/unit/test_template_round_trips.py`) keeps the YAML block below in lockstep with `schemas/contract-v1.schema.json`.
+This template documents only fields the canonical schema accepts today. The list of *planned but not-yet-shipped* fields appears at the bottom of this file under "Planned, not yet shipped". A round-trip test (`tests/unit/test_template_round_trips.py`) keeps the YAML block below in lockstep with `schemas/contract-v1.schema.json`.
 
 For a worked, schema-validated example, see **[`examples/delta-astra/expected-specs.md`](../examples/delta-astra/expected-specs.md)** — the canonical reference; it is regenerated from the CLI on every change.
 
@@ -315,7 +315,7 @@ Everywhere else, the JSON Schema rejects unknown keys, unknown operators, and un
 
 ## Planned, not yet shipped
 
-These appear in [`reportcard.md`](../reportcard.md) under "Path B+ → A−" and are scheduled for the next campaign. Until they ship, the schema rejects them — do **not** add them to the YAML.
+These are scheduled for the next campaign. Until they ship, the schema rejects them — do **not** add them to the YAML.
 
 | Field                                              | Status     | Tracking |
 |----------------------------------------------------|------------|----------|
