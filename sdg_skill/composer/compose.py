@@ -71,6 +71,74 @@ def _spec_hash(content: str) -> str:
     return f"sha256:{hashlib.sha256(content.encode('utf-8')).hexdigest()}"
 
 
+def _contract_table_specs(contract: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
+    """Return ``{table_name: TableSpec mapping}`` from a contract.
+
+    Tolerant: returns ``{}`` for any contract shape that is missing the
+    expected keys. The contract is JSON-Schema-validated upstream; this
+    function is the safe last-mile lookup helper used by the template
+    render context.
+    """
+    if not isinstance(contract, dict):
+        return {}
+    spec = contract.get("spec")
+    if not isinstance(spec, dict):
+        return {}
+    tables = spec.get("tables")
+    if not isinstance(tables, dict):
+        return {}
+    return {name: spec for name, spec in tables.items() if isinstance(spec, dict)}
+
+
+def _contract_row_counts(contract: dict[str, Any] | None) -> dict[str, int]:
+    """Pull per-table ``rows`` targets from the authored contract."""
+    out: dict[str, int] = {}
+    for tname, tspec in _contract_table_specs(contract).items():
+        rows = tspec.get("rows")
+        if isinstance(rows, int) and rows > 0:
+            out[tname] = rows
+    return out
+
+
+def _contract_column_specs(
+    contract: dict[str, Any] | None, table_name: str
+) -> dict[str, dict[str, Any]]:
+    """Return ``{column_name: ColumnSpec mapping}`` for one table."""
+    table_spec = _contract_table_specs(contract).get(table_name) or {}
+    cols = table_spec.get("columns")
+    if not isinstance(cols, dict):
+        return {}
+    return {name: spec for name, spec in cols.items() if isinstance(spec, dict)}
+
+
+def _contract_llm_directives(
+    contract: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    """Pull the optional ``spec.llm`` directives block."""
+    if not isinstance(contract, dict):
+        return None
+    spec = contract.get("spec")
+    if not isinstance(spec, dict):
+        return None
+    llm = spec.get("llm")
+    if not isinstance(llm, dict):
+        return None
+    return llm
+
+
+def _contract_banned(contract: dict[str, Any] | None) -> list[str]:
+    """Pull the optional ``spec.banned`` English bullet list."""
+    if not isinstance(contract, dict):
+        return []
+    spec = contract.get("spec")
+    if not isinstance(spec, dict):
+        return []
+    banned = spec.get("banned")
+    if not isinstance(banned, list):
+        return []
+    return [b for b in banned if isinstance(b, str)]
+
+
 def compose(
     schema: ParsedSchema,
     raw_sql: str,
@@ -80,19 +148,40 @@ def compose(
     row_counts: dict[str, int] | None = None,
     version: int = 1,
     now: datetime | None = None,
+    contract: dict[str, Any] | None = None,
+    contract_sha256: str | None = None,
 ) -> tuple[str, dict[str, Any]]:
     """Render a skills.md prompt artifact for ``schema``.
 
     Returns ``(skills_md_text, meta)`` where ``meta`` carries the
     schema/spec hashes, table count, row totals — to be folded into
     provenance.json by the caller.
+
+    When ``contract`` is supplied (the authored ``specs.md`` already
+    JSON-Schema-validated by ``contract_loader.load_contract``), the
+    rendered skill carries per-column generator/distribution/null-rate/
+    PII hints, FK ``do_not_invent`` markers, the ``llm`` directives
+    block, and the ``banned`` list — all the rich grammar the
+    investigation in ``docs/plans/INVESTIGATION-spec-runtime-disconnect.md``
+    flagged as ignored on the runtime path.
     """
     name = skill_name or "synthetic-data-skill"
     desc = (
         description
         or f"Generate seed data for {len(schema.tables)} tables, {len(schema.enums)} enums."
     )
-    counts = row_counts or _default_row_counts(schema)
+    # Precedence: explicit row_counts kwarg (CLI --rows override) > authored
+    # contract per-table rows > heuristic default. The CLI override wins
+    # because it is the user's most-recent declaration of intent.
+    if row_counts is not None:
+        counts = row_counts
+    else:
+        from_contract = _contract_row_counts(contract)
+        if from_contract:
+            heuristic = _default_row_counts(schema)
+            counts = {**heuristic, **from_contract}
+        else:
+            counts = _default_row_counts(schema)
 
     ordered, back_edges_set = schema.topological_order_with_back_edges()
 
@@ -116,6 +205,12 @@ def compose(
     data_date_min = today.replace(year=today.year - 5).isoformat()
     data_date_max = today.isoformat()
 
+    column_specs_by_table: dict[str, dict[str, dict[str, Any]]] = {
+        t.name: _contract_column_specs(contract, t.name) for t in ordered
+    }
+    llm_directives = _contract_llm_directives(contract)
+    banned_bullets = _contract_banned(contract)
+
     rendered = template.render(
         skill_name=_slugify(name),
         description=desc,
@@ -132,6 +227,10 @@ def compose(
         back_edges=back_edge_index,
         cyclic_tables=cyclic_tables,
         has_cycles=bool(back_edges_set),
+        contract_present=bool(contract),
+        column_specs_by_table=column_specs_by_table,
+        llm_directives=llm_directives,
+        banned_bullets=banned_bullets,
     )
 
     meta = {
@@ -147,6 +246,8 @@ def compose(
             {"child": child, "columns": list(cols), "parent": parent}
             for child, cols, parent in sorted(back_edges_set)
         ],
+        "contract_sha256": contract_sha256,
+        "contract_present": bool(contract),
     }
     return rendered, meta
 

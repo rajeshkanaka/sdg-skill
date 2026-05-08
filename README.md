@@ -131,35 +131,21 @@ PYTHONPATH=backend:cli uv run python -m sdg_skill_cli.wizard validate specs.md
 
 The validator checks the YAML against [`schemas/contract-v1.schema.json`](./schemas/contract-v1.schema.json) (JSON Schema Draft 2020-12). A clean exit means the contract has the right shape, the SHA pin matches the DDL bytes, and every generator name resolves to a known pack.
 
-### 4. Compose, generate, validate — the recommended one-shot
+### 4. Compose, generate, validate — the path that uses the authored `specs.md`
 
-The fastest path is the `demo` verb. It chains compose → generate → validate against a live LLM and writes the full run-artefact trio (`manifest.json`, `provenance.json`, `validation_report.json`) plus per-table CSVs. The four `GOOGLE_*` env vars from ADR-014 must be exported in the shell first.
+The three production verbs each run on their own, and this is the path that actually consumes the contract authored in step 2. Use it whenever an authored `specs.md` exists.
 
-```bash
-# in: <repo root>
-uv run sdg-skill demo --schema schema.sql --provider vertex
-```
-
-The verb prints a per-step summary and exits 0 when every applicable gate passes (or scope-skips). The default run dir is `runs/<run_id>/`; override with `--run-dir <path>` if needed.
-
-Phase 0 ships the `vertex` provider only (Gemini 3 Flash Preview at `GOOGLE_CLOUD_LOCATION="global"`; see ADR-014). `anthropic`, `openai`, and `ollama` are reserved for Phase 1; the CLI rejects them with a typed Phase-1 message.
-
-### 5. Or run the three verbs by hand
-
-The three production verbs are wired so each can run on its own. Use this path when something needs to be inspected between steps or when a compose-only artefact is the deliverable.
-
-**5a. Compose the skill.**
+**4a. Compose the skill.**
 
 ```bash
 # in: <repo root>
 RUN_DIR=runs/$(date +%s)
-uv run sdg-skill compose schema.sql --out "$RUN_DIR/skills.md"
-cp specs.md "$RUN_DIR/specs.md"     # validate (step 5c) reads specs.md from the run dir
+uv run sdg-skill compose schema.sql --spec specs.md --out "$RUN_DIR/skills.md"
 ```
 
-`compose` writes `skills.md`, `compose_meta.json`, and `parsed_schema.json` into `$RUN_DIR/`. The skill carries a frontmatter block with the schema hash, contract hash, model preferences, and timestamp — every field needed to reproduce a run later. The `cp` step makes the contract YAML available to the validator in step 5c.
+`compose --spec` loads the authored `specs.md`, validates it against [`schemas/contract-v1.schema.json`](./schemas/contract-v1.schema.json), verifies `spec.schema_reference.sha256` against the supplied DDL when present, then folds the rich grammar (per-column generators, distributions, null_rates, PII tags, do_not_invent FK markers, llm directives, banned list) into the rendered `skills.md`. The authored contract is also copied verbatim into `$RUN_DIR/specs.md` so step 4c reads what the team authored. `compose_meta.json` carries the authored contract's SHA-256 under `contract_sha256`, so provenance captures the contract that drove the run.
 
-**5b. Run the language model.**
+**4b. Run the language model.**
 
 ```bash
 # in: <repo root>
@@ -169,9 +155,9 @@ uv run sdg-skill generate "$RUN_DIR/skills.md" \
   --provider vertex
 ```
 
-The model emits one block of rows per table, in foreign-key-aware topological order, with parent-pool propagation across the topo walk. `manifest.json` and `provenance.json` land in `$RUN_DIR/`.
+Phase 0 ships the `vertex` provider only (Gemini 3 Flash Preview at `GOOGLE_CLOUD_LOCATION="global"`; see ADR-014). `anthropic`, `openai`, and `ollama` are reserved for Phase 1; the CLI rejects them with a typed Phase-1 message. The four `GOOGLE_*` env vars from ADR-014 must be exported in the shell first. The model emits one block of rows per table, in foreign-key-aware topological order, with parent-pool propagation across the topo walk. `manifest.json` and `provenance.json` land in `$RUN_DIR/`.
 
-**5c. Validate the output.**
+**4c. Validate the output.**
 
 ```bash
 # in: <repo root>
@@ -180,12 +166,33 @@ uv run sdg-skill validate "$RUN_DIR/"
 
 Ten release gates run in pure Python: row counts, FK orphans, uniques, enum membership, exclusive-parent rules, scoped URLs, distributions, null rates, skill-file structure, and content safety. The orchestrator walks G01..G10 in order and emits a typed pass / fail / skip per gate. A scope-skip is the right answer for a contract that does not declare the relevant block (for example, G05 skips when no `xor_parent` block is present). Any failed gate blocks the run; the report names the gate, the table, and the offending rows.
 
+### 5. Quick-start one-shot — `demo`
+
+`demo` chains compose → generate → validate. By default it loads the authored `specs.md` next to the schema (or pass `--spec <path>` explicitly); the rendered skill, generated CSVs, and validation report all reflect the team's contract.
+
+```bash
+# in: <repo root>
+uv run sdg-skill demo --schema schema.sql --provider vertex
+# Equivalent when specs.md sits next to schema.sql:
+uv run sdg-skill demo --schema schema.sql --spec specs.md --provider vertex
+```
+
+When neither a sibling `specs.md` nor an explicit `--spec` is supplied, `demo` fails fast — opting for a placeholder contract is an explicit choice:
+
+```bash
+# Unauthored smoke test only. WARN: G05 / G06 / G08 will scope-skip.
+uv run sdg-skill demo --schema schema.sql --no-spec --provider vertex
+```
+
+The verb prints a per-step summary and exits 0 when every applicable gate passes (or scope-skips). The default run dir is `runs/<run_id>/`; override with `--run-dir <path>` if needed.
+
 ### 6. Inspect the run
 
 ```
 runs/<run-id>/
-├── specs.md                  # the contract used for this run
-├── skills.md                 # the composed skill
+├── specs.md                  # the contract used for this run (authored copy when --spec was supplied or auto-loaded; the --no-spec stub otherwise)
+├── skills.md                 # the composed skill — carries §0a directives + §3 contract hints when a contract drove the run
+├── compose_meta.json         # schema_hash, spec_hash (rendered skill), contract_sha256 (authored bytes), table count, totals
 ├── parsed_schema.json        # parser sidecar (DDL → typed schema)
 ├── data/                     # CSV per table, FK-consistent
 ├── manifest.json             # files + sha256

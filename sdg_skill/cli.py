@@ -42,6 +42,11 @@ from rich.table import Table
 
 from sdg_skill import __version__
 from sdg_skill.composer.compose import compose_from_file
+from sdg_skill.composer.contract_loader import (
+    ContractLoadError,
+    LoadedContract,
+    load_contract,
+)
 from sdg_skill.generator.llm_clients.vertex import (
     MissingVertexEnvError,
     VertexClient,
@@ -143,6 +148,25 @@ def compose(
             "post-pivot canonical filename is skills.md."
         ),
     ),
+    spec_path: Path
+    | None = typer.Option(
+        None,
+        "--spec",
+        exists=True,
+        file_okay=True,
+        dir_okay=False,
+        readable=True,
+        help=(
+            "Path to the authored specs.md DatasetContract YAML. When "
+            "supplied, the contract is JSON-Schema-validated, its pinned "
+            "schema_reference.sha256 is checked against the DDL, and its "
+            "rich grammar (per-column generators, distributions, null_rate, "
+            "PII tags, do_not_invent FK markers, llm directives, banned "
+            "list) is folded into the rendered skills.md. The authored "
+            "YAML is also copied into the run dir as specs.md so the "
+            "validate verb later reads the team's contract — not a stub."
+        ),
+    ),
     use_stdout: bool = typer.Option(
         False,
         "--stdout",
@@ -198,6 +222,26 @@ def compose(
             raise typer.Exit(code=2) from exc
         row_counts = {t.name: rows_per_table for t in parsed.tables}
 
+    loaded_contract: LoadedContract | None = None
+    if spec_path is not None:
+        try:
+            loaded_contract = load_contract(
+                spec_path, raw_sql=schema_path.read_text(encoding="utf-8")
+            )
+        except ContractLoadError as exc:
+            err.print(f"[red]error:[/red] {exc}")
+            raise typer.Exit(code=2) from exc
+        if loaded_contract.schema_pin_verified:
+            err.print(
+                "[green]✓[/green] contract loaded; spec.schema_reference.sha256 "
+                "matches the supplied DDL"
+            )
+        else:
+            err.print(
+                "[yellow]note:[/yellow] contract loaded; legacy spec.schema_ref "
+                "form has no SHA pin to verify — DDL drift will not be caught"
+            )
+
     try:
         text, meta = compose_from_file(
             schema_path,
@@ -205,6 +249,10 @@ def compose(
             description=description,
             row_counts=row_counts,
             now=datetime.now(UTC),
+            contract=loaded_contract.contract if loaded_contract else None,
+            contract_sha256=(
+                loaded_contract.contract_sha256 if loaded_contract else None
+            ),
         )
     except Exception as exc:
         err.print(f"[red]error:[/red] compose failed: {exc}")
@@ -218,6 +266,18 @@ def compose(
     out_file.write_text(text, encoding="utf-8")
     meta_path = out_file.parent / "compose_meta.json"
     meta_path.write_text(json.dumps(meta, indent=2, sort_keys=True), encoding="utf-8")
+
+    # When the user supplied --spec, drop a copy of the authored contract
+    # into the run dir alongside the rendered skill so the downstream
+    # validate verb reads the team's contract (not a synthesised stub).
+    # Skip when the rendered skill already lives in a file literally
+    # called specs.md (legacy Phase-0 path); the run dir would then be
+    # the rendered skill, not a sibling of it.
+    if loaded_contract is not None and out_file.name != "specs.md":
+        run_specs_path = out_file.parent / "specs.md"
+        run_specs_path.write_text(
+            loaded_contract.path.read_text(encoding="utf-8"), encoding="utf-8"
+        )
 
     # Drop a parsed-schema sidecar next to compose_meta.json so the
     # ``generate`` verb can rehydrate the same ParsedSchema the composer
@@ -814,6 +874,34 @@ def demo(
         dir_okay=False,
         help="Path to schema.sql.",
     ),
+    spec_path: Path
+    | None = typer.Option(
+        None,
+        "--spec",
+        exists=True,
+        file_okay=True,
+        dir_okay=False,
+        readable=True,
+        help=(
+            "Path to the authored specs.md DatasetContract YAML. "
+            "Default: a sibling specs.md next to the schema is auto-loaded "
+            "when present. When neither --spec nor a sibling is found, "
+            "the verb fails — opt into the placeholder fallback with "
+            "--no-spec. The chosen contract is folded into skills.md and "
+            "copied into the run dir so validate downstream reads it."
+        ),
+    ),
+    no_spec: bool = typer.Option(
+        False,
+        "--no-spec",
+        help=(
+            "Run against a synthesised placeholder contract instead of "
+            "an authored specs.md. Emits a WARN line; G05 / G06 / G08 "
+            "scope-skip because the placeholder declares none of their "
+            "inputs (relationships.xor_parent, relationships.file_url_domain, "
+            "null_policy.per_column). For unauthored smoke tests only."
+        ),
+    ),
     provider: str = typer.Option(
         "vertex",
         "--provider",
@@ -868,6 +956,14 @@ def demo(
         )
         raise typer.Exit(code=64)
 
+    if spec_path is not None and no_spec:
+        err.print(
+            "[red]error:[/red] --spec and --no-spec are mutually exclusive. "
+            "Pass --spec <path> to use an authored contract; pass --no-spec "
+            "alone to opt into the placeholder fallback."
+        )
+        raise typer.Exit(code=64)
+
     run_id = generate_run_id()
     run_dir = run_dir_override if run_dir_override else Path("runs") / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -885,6 +981,52 @@ def demo(
         err.print(f"[red]error:[/red] could not parse {schema_path}: {exc}")
         raise typer.Exit(code=2) from exc
 
+    # Resolve the contract to use, in this precedence order:
+    #   1. Explicit --spec <path>.
+    #   2. Sibling <schema_dir>/specs.md (auto-discovery).
+    #   3. --no-spec opt-in → placeholder synthesis (with WARN).
+    # No path matches → fail loud with a clear remediation hint.
+    loaded_contract: LoadedContract | None = None
+    chosen_spec_path: Path | None = None
+    if spec_path is not None:
+        chosen_spec_path = spec_path
+    elif not no_spec:
+        candidate = schema_path.parent / "specs.md"
+        if candidate.is_file():
+            chosen_spec_path = candidate
+
+    if chosen_spec_path is not None:
+        try:
+            loaded_contract = load_contract(chosen_spec_path, raw_sql=raw_sql)
+        except ContractLoadError as exc:
+            err.print(f"[red]error:[/red] {exc}")
+            raise typer.Exit(code=2) from exc
+        if loaded_contract.schema_pin_verified:
+            err.print(
+                f"[bold green]contract:[/bold green] loaded "
+                f"{loaded_contract.contract['metadata'].get('name', '<unnamed>')} "
+                f"from {chosen_spec_path} (schema pin verified)"
+            )
+        else:
+            err.print(
+                f"[bold green]contract:[/bold green] loaded "
+                f"{loaded_contract.contract['metadata'].get('name', '<unnamed>')} "
+                f"from {chosen_spec_path} (legacy schema_ref form; no SHA pin)"
+            )
+    elif no_spec:
+        err.print(
+            "[bold yellow]WARN: running without authored contract; "
+            "G05 / G06 / G08 will scope-skip; output is schema-aware only.[/bold yellow]"
+        )
+    else:
+        err.print(
+            "[red]error:[/red] no authored specs.md found alongside "
+            f"{schema_path}. Run `sdg-skill init` to author one, pass "
+            "`--spec <path>` to point at one, or pass `--no-spec` to opt "
+            "into the placeholder synthesis (G05/G06/G08 will scope-skip)."
+        )
+        raise typer.Exit(code=2)
+
     row_counts: dict[str, int] | None
     if rows_per_table is not None:
         row_counts = {t.name: rows_per_table for t in parsed.tables}
@@ -896,6 +1038,10 @@ def demo(
             schema_path,
             row_counts=row_counts,
             now=datetime.now(UTC),
+            contract=loaded_contract.contract if loaded_contract else None,
+            contract_sha256=(
+                loaded_contract.contract_sha256 if loaded_contract else None
+            ),
         )
     except Exception as exc:
         err.print(f"[red]error:[/red] compose failed: {exc}")
@@ -912,20 +1058,28 @@ def demo(
         json.dumps(compose_meta, indent=2, sort_keys=True), encoding="utf-8"
     )
 
-    # Synthesize a minimal contract YAML from the parsed schema. It carries
-    # only the fields the gate orchestrator strictly needs:
-    # - per-table row target (for G01)
-    # - empty relationships block (G05/G06 scope-skip)
-    # - empty null_policy.per_column (G08 scope-skips per column)
-    # The user can replace this file with a hand-authored DatasetContract
-    # whenever a richer policy is desired.
-    contract_dict = _synthesise_contract_from_parsed(
-        parsed, rows_per_table or _default_rows_per_table(skills_text)
-    )
-    specs_path = run_dir / "specs.md"
-    specs_path.write_text(
-        _yaml.safe_dump(contract_dict, sort_keys=False), encoding="utf-8"
-    )
+    # Determine which contract goes into the run dir AND which dict the
+    # validator sees. Three branches mirror the resolution above:
+    #   - authored contract → write the authored YAML bytes verbatim;
+    #     pass the parsed dict to the validator.
+    #   - --no-spec → synthesise the minimal placeholder; the user
+    #     opted into G05/G06/G08 scope-skips.
+    if loaded_contract is not None:
+        contract_dict = loaded_contract.contract
+        specs_path = run_dir / "specs.md"
+        # Copy the AUTHORED bytes — never re-serialise via yaml.safe_dump,
+        # which would lose comments and field ordering.
+        specs_path.write_text(
+            loaded_contract.path.read_text(encoding="utf-8"), encoding="utf-8"
+        )
+    else:
+        contract_dict = _synthesise_contract_from_parsed(
+            parsed, rows_per_table or _default_rows_per_table(skills_text)
+        )
+        specs_path = run_dir / "specs.md"
+        specs_path.write_text(
+            _yaml.safe_dump(contract_dict, sort_keys=False), encoding="utf-8"
+        )
 
     err.print(
         f"[bold]compose[/bold] → wrote {skills_path.name}, {parsed_schema_path.name}, "
@@ -971,9 +1125,16 @@ def demo(
     finished_at_utc = _utc_now_z()
     schema_sha256 = _sha256_lf_normalised(schema_path) or "0" * 64
     skills_sha256 = hashlib.sha256(skills_text.encode("utf-8")).hexdigest()
-    spec_sha256 = hashlib.sha256(
-        specs_path.read_text(encoding="utf-8").encode("utf-8")
-    ).hexdigest()
+    # When an authored contract was loaded, hash the AUTHORED bytes —
+    # that is what the skill identity tuple `(schema_hash, spec_hash,
+    # skills_hash)` was meant to capture all along. Falling back to the
+    # placeholder bytes here is the bug the investigation flagged.
+    if loaded_contract is not None:
+        spec_sha256 = loaded_contract.contract_sha256
+    else:
+        spec_sha256 = hashlib.sha256(
+            specs_path.read_text(encoding="utf-8").encode("utf-8")
+        ).hexdigest()
 
     llm_block = _build_llm_block(result)
 
@@ -1039,7 +1200,6 @@ def demo(
     # docs/eval-report.md when the schema is a member of the eval fleet
     # (toy_2tables / library / delta_astra). Out-of-fleet schemas skip
     # the append because the eval-report schema pins the schema enum.
-    history_appended_to: Path | None = None
     schema_stem = schema_path.stem
     fleet_schemas = ("toy_2tables", "library", "delta_astra")
     if schema_stem in fleet_schemas:
@@ -1060,7 +1220,7 @@ def demo(
             rows_emitted=rows_emitted,
         )
         try:
-            history_appended_to = _append_eval_row(
+            _append_eval_row(
                 schema=schema_stem,
                 provider=provider_normalised,
                 workspace=Path.cwd(),

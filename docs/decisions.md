@@ -363,6 +363,98 @@ tokens, so `UsageMetadata.output_tokens` is the sum of the two.
 
 ---
 
+## ADR-015: Authored `specs.md` flows into the runtime composer end-to-end
+
+**Date:** 2026-05-08
+**Status:** Accepted
+
+### Context
+
+The investigation in `docs/plans/INVESTIGATION-spec-runtime-disconnect.md`
+confirmed that the runtime CLI (`sdg-skill compose | demo`) never read
+the authored `specs.md` DatasetContract that the project team produced
+via the authoring tool. Every runtime call synthesised a 38-line
+placeholder (`name: demo-run` + per-table `rows: 10`) and wrote it
+into the run dir. The 688-line authored contract at
+`examples/delta-astra/expected-specs.md` sat untouched.
+
+Three of the ten validator gates (G05 xor_parent, G06 file_url_domain,
+G08 null_rates) always scope-skipped because their inputs only exist
+in the authored contract. `provenance.spec_sha256` hashed the
+placeholder bytes — the skill identity tuple `(schema_hash, spec_hash,
+skills_hash)` did not capture what the team actually authored.
+
+### Decision
+
+Ship a runtime contract loader and wire it through `compose` + `demo`:
+
+1. **`sdg_skill/composer/contract_loader.py`** loads the authored YAML,
+   validates it against `schemas/contract-v1.schema.json`, verifies
+   `spec.schema_reference.sha256` against the LF-normalised SHA of the
+   supplied DDL when present, accepts the legacy `spec.schema_ref`
+   form (no SHA pin) for backward compatibility, and returns
+   `(contract_dict, contract_sha256)`.
+2. **`compose()`** accepts an optional `contract` and `contract_sha256`
+   kwarg. The rendered skill carries a §0a *Contract directives* block
+   when the contract declares `spec.llm`, a §3 *Contract hints* table
+   per table when the contract declares per-column generators /
+   distributions / null_rates / PII tags / `do_not_invent` FK markers
+   (with the FK target path), and a §4 *Author-supplied bans* item
+   when `spec.banned` is present. `compose_meta` carries a new
+   `contract_sha256` field (sha-256 of the *authored* YAML bytes),
+   distinct from `spec_hash` (sha-256 of the *rendered* skill) which
+   keeps its existing semantics so downstream readers do not break.
+3. **`sdg-skill compose`** gains `--spec <path>`. The authored YAML is
+   copied byte-for-byte into the run dir as `specs.md` so the
+   downstream `validate` verb reads the team's contract, not a stub.
+4. **`sdg-skill demo`** gains `--spec <path>` and `--no-spec`. Default
+   behaviour: a sibling `<schema_dir>/specs.md` is auto-loaded when
+   present. With no explicit `--spec` and no sibling, demo fails with
+   a clear remediation hint. `--no-spec` opts into the legacy
+   placeholder synthesis with a loud `WARN: running without authored
+   contract; G05 / G06 / G08 will scope-skip; output is schema-aware
+   only` line. Passing both `--spec` and `--no-spec` is rejected as
+   contradictory.
+5. Demo's `provenance.spec_sha256` hashes the *authored* YAML bytes
+   when a contract was loaded, so the skill identity tuple finally
+   captures the team's contract.
+
+### Consequences
+
+- The README's "two-input → one-output" story matches the runtime.
+- Authored contract grammar (per-column generators, PII tags, FK
+  `do_not_invent` markers, distributions, null_rates, llm directives,
+  banned list) reaches the LLM via the rendered skill. Verified end-
+  to-end: composing `examples/delta-astra/schema.sql` with
+  `examples/delta-astra/expected-specs.md` lifts the rendered skill
+  from ~25 KB to 45,915 B; substrings `india.phone`, `india.city`,
+  `india.pin_code`, `core.uuid_v4`, `core.fk_reference`,
+  `do_not_invent (reuse from tblCustOrganizations.iPKCustOrganizationId)`,
+  and `is_pii=true, policy=synthetic` all surface in §3.
+- G05 / G06 / G08 run for real when the contract declares
+  `relationships.xor_parent`, `relationships.file_url_domain`, and
+  `null_policy.per_column` blocks. The existing positive gate fixture
+  already exercises G08 against a contract that declares one
+  per-column null_rate; this remains a regression test.
+- `provenance.spec_sha256` distinguishes runs whose authored contracts
+  differ. The skill identity tuple is meaningful again.
+- The placeholder synthesis path remains, hidden behind the explicit
+  `--no-spec` opt-in. Migration is a one-line change for any operator
+  who relied on the silent default (add `--no-spec` or author a
+  `specs.md` next to the schema).
+- The shipped 688-line example contract at
+  `examples/delta-astra/expected-specs.md` is no longer aspirational —
+  it now drives runtime behaviour when supplied via `--spec`.
+- The strict JSON schema's table-name regex `^tbl[A-Za-z0-9_]+$` and
+  the `relationships` block's `kind: rows_per_parent` constant are
+  preexisting constraints that this ADR does not change. Projects
+  that need `xor_parent` / `file_url_domain` relationships in a
+  schema-validated authored contract will require a v1 schema
+  amendment in a separate ADR; today the gates' tolerant readers
+  accept the relaxed YAML in fixtures.
+
+---
+
 ## ADR-NNN: <title>  (template — copy this block for new ADRs)
 
 **Date:** YYYY-MM-DD

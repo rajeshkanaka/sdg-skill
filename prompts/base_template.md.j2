@@ -30,6 +30,62 @@ failure-recovery rules — is contained in §1 through §6 below. Do not ask
 the user for clarification. Do not request additional context. Do not
 fetch external resources. Read the whole file once, then emit.
 
+{%- if contract_present and llm_directives %}
+
+## §0a. Contract directives — author-supplied tuning
+
+The project team authored an `sdg-skill.io/v1` DatasetContract that
+pins these tuning knobs. Honour every line below before §1's format
+rules; the directives are the project team's contract with the model.
+
+{% if llm_directives.get('preferred_model') -%}
+- **Preferred model:** `{{ llm_directives.get('preferred_model') | safe_md }}` (the runner is the source of truth on availability; honour the directive when this matches).
+{% endif -%}
+{% if llm_directives.get('token_budget_per_row') -%}
+- **Token budget per row:** {{ llm_directives.get('token_budget_per_row') }} (stay under this when synthesising free-text columns).
+{% endif -%}
+{% if llm_directives.get('batch_size') -%}
+- **Batch size:** {{ llm_directives.get('batch_size') }} rows per emission.
+{% endif -%}
+{% if llm_directives.get('output_format') -%}
+- **Output format:** `{{ llm_directives.get('output_format') | safe_md }}` (overrides §1 when in conflict; §1 default is `csv`).
+{% endif -%}
+{%- set rh = llm_directives.get('refusal_handling') -%}
+{% if rh -%}
+- **Refusal handling:** on a refusal, apply rule **`{{ rh.get('on_refusal', 'skip_and_log') | safe_md }}`** with up to {{ rh.get('max_retries', 0) }} retries before falling through to §5.
+{% endif -%}
+{%- set cs = llm_directives.get('content_safety') -%}
+{% if cs -%}
+- **Content safety:**
+  {% if cs.get('block_categories') -%}
+  - Block categories: { {{ cs.get('block_categories') | safe_md_list }} } — never emit content matching any of these.
+  {% endif -%}
+  {% if cs.get('pii_invention_policy') -%}
+  - PII invention policy: **`{{ cs.get('pii_invention_policy') | safe_md }}`**.
+  {% endif -%}
+{% endif -%}
+{% if llm_directives.get('do_not_invent') -%}
+- **Do-not-invent (top-level):** the following `table.column` references must be drawn from the parent FK pool (or `reference_data`) — never synthesised:
+  {% for entry in llm_directives.get('do_not_invent') -%}
+  - `{{ entry | safe_md }}`
+  {% endfor -%}
+{% endif -%}
+{%- set ph = llm_directives.get('prompt_hints') -%}
+{% if ph -%}
+- **Prompt hints:**
+  {% if ph.get('realism_target') -%}
+  - Realism target: **`{{ ph.get('realism_target') | safe_md }}`** (low/medium/high).
+  {% endif -%}
+  {% if ph.get('domain_voice') -%}
+  - Domain voice: `{{ ph.get('domain_voice') | safe_md }}` — match this register in any free-text column.
+  {% endif -%}
+  {% if ph.get('avoid_phrases') -%}
+  - Avoid phrases (verbatim, case-insensitive): { {{ ph.get('avoid_phrases') | safe_md_list }} }.
+  {% endif -%}
+{% endif %}
+
+{%- endif %}
+
 ## §1. Output format — STUDY THIS EXAMPLE FIRST
 
 Your **entire** response is a sequence of paired `budget` + `csv` fenced
@@ -119,6 +175,53 @@ entirely.
 | `{{ col.name | safe_md }}` | `{{ col.sql_type | safe_md }}` {% if col.enum_name %}*(enum {{ col.enum_name | safe_md }})*{% endif %} {% if col.is_serial or col.is_identity %}*(auto — emit sequential integers from 1, or stable UUIDs if the type is UUID)*{% endif %} {% if col.is_generated %}*(GENERATED — DO NOT POPULATE; OMIT this column from the csv header and rows)*{% endif %} | {{ "yes" if col.nullable else "no" }} | {{ col.default | default("—", true) | safe_md }} | {{ col.comment | default("—", true) | safe_md }} |
 {%- endfor %}
 
+{%- set table_col_specs = column_specs_by_table.get(table.name, {}) if column_specs_by_table is defined else {} -%}
+{%- if contract_present and table_col_specs %}
+
+**Contract hints** *(from authored specs.md — honour for every emitted row)*:
+
+| Column | Generator | Distribution | Null rate | PII | Other |
+|--------|-----------|--------------|-----------|-----|-------|
+{%- for col in table.columns %}
+{%- set cspec = table_col_specs.get(col.name) -%}
+{%- if cspec %}
+{%- set gen = cspec.get('generator') or '—' -%}
+{%- set dist = cspec.get('distribution') -%}
+{%- set null_rate = cspec.get('null_rate') -%}
+{%- set pii = cspec.get('pii') -%}
+{%- set dni = cspec.get('do_not_invent') -%}
+{%- set refs = cspec.get('references') -%}
+{%- set vmin = cspec.get('minimum') -%}
+{%- set vmax = cspec.get('maximum') -%}
+{%- set vals = cspec.get('values') -%}
+{%- set patt = cspec.get('pattern') -%}
+{%- set vref = cspec.get('ref') -%}
+{%- set dist_str -%}
+{%- if dist -%}
+{{ dist.get('kind', '—') | safe_md }}
+{%- if dist.get('mean') is not none %} (mean={{ dist.get('mean') }}{% if dist.get('stddev') is not none %}, σ={{ dist.get('stddev') }}{% endif %}){% endif -%}
+{%- if dist.get('mean_log') is not none %} (μ_log={{ dist.get('mean_log') }}{% if dist.get('stddev_log') is not none %}, σ_log={{ dist.get('stddev_log') }}{% endif %}){% endif -%}
+{%- if dist.get('weights') %} weights={{ dist.get('weights') }}{% endif -%}
+{%- else -%}—{%- endif -%}
+{%- endset -%}
+{%- set null_str -%}{% if null_rate is not none %}{{ null_rate }}{% else %}—{% endif %}{%- endset -%}
+{%- set pii_str -%}
+{%- if pii and pii.get('is_pii') -%}is_pii=true, policy=`{{ pii.get('policy', 'synthetic') | safe_md }}`{%- else -%}—{%- endif -%}
+{%- endset -%}
+{%- set other_str -%}
+{%- if dni -%}**do_not_invent** (reuse from `{{ refs or 'parent FK pool' | safe_md }}`){%- if vmin is not none or vmax is not none %}; range=[{{ vmin if vmin is not none else '—' }}, {{ vmax if vmax is not none else '—' }}]{% endif -%}
+{%- elif refs -%}references=`{{ refs | safe_md }}`{%- if vmin is not none or vmax is not none %}; range=[{{ vmin if vmin is not none else '—' }}, {{ vmax if vmax is not none else '—' }}]{% endif -%}
+{%- elif vmin is not none or vmax is not none -%}range=[{{ vmin if vmin is not none else '—' }}, {{ vmax if vmax is not none else '—' }}]
+{%- elif vals -%}values={{ vals | safe_md_list }}
+{%- elif patt -%}pattern=`{{ patt | safe_md }}`
+{%- elif vref -%}ref=`{{ vref | safe_md }}`
+{%- else -%}—{%- endif -%}
+{%- endset -%}
+| `{{ col.name | safe_md }}` | `{{ gen | safe_md }}` | {{ dist_str }} | {{ null_str }} | {{ pii_str }} | {{ other_str }} |
+{%- endif %}
+{%- endfor %}
+{%- endif %}
+
 {% if table.primary_key -%}
 **Primary key:** ({{ table.primary_key | safe_md_list }})
 {%- endif %}
@@ -190,6 +293,12 @@ entirely.
    Use ISO-8601 (`YYYY-MM-DD` or `YYYY-MM-DDTHH:MM:SSZ`).
 10. **Boolean columns** honour the DDL DEFAULT unless a row's narrative
     requires the alternative. Use `true`/`false` (lowercase).
+{%- if contract_present and banned_bullets %}
+11. **Author-supplied bans** *(from authored specs.md `banned:` list — hard "do not invent" rules):*
+{% for bullet in banned_bullets %}
+    - {{ bullet | safe_md }}
+{%- endfor %}
+{%- endif %}
 
 ## §5. Failure recovery — NEVER refuse, NEVER ask
 
