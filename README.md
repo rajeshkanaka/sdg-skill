@@ -234,9 +234,12 @@ make authoring-test     # unit + integration + Playwright e2e (see note below)
 
 Current state: **333 tests passing** (332 offline + 1 network-gated probe).
 
-One demo at `docs/demos/2026-05-07-delta-astra/` replays offline with zero network egress. The committed artifacts predate commit `2ef551d` (the contract-wiring landing) and use the placeholder `specs.md`; a fresh rich-contract demo is the next milestone.
+Two committed Delta Astra demos sit under [`docs/demos/`](./docs/demos/):
 
-Live Vertex eval rows for two fleet schemas (`toy_2tables` and `delta_astra`) live in [`evals/history.jsonl`](./evals/history.jsonl); the third schema (`library`) lands when the next live demo runs. The regenerated summary lives in [`docs/eval-report.md`](./docs/eval-report.md).
+- **`2026-05-07-delta-astra/`** — pre-wiring run with the placeholder `specs.md`. Replays offline with zero network egress; useful as a regression target for the manifest / provenance / validation-report writers.
+- **`2026-05-08-delta-astra-v5/`** — post-wiring run with the authored `expected-specs.md` folded in via `--spec`. Provider Vertex Gemini `gemini-3-flash-preview` at `LOCATION="global"`. Cost ~$0.27, wall clock ~6.5 min, rows per table 20. Gate summary: 6 pass / 1 fail / 3 skip. **G02 (FK orphans) passes with 960 FK values resolved cleanly across 16 tables** — the empirical signal that the `do_not_invent` markers and `india.*` generators from the authored contract reached the LLM (output carries Indian metros, +91 phone formats, real PIN codes). The single fail (G01) is an artifact of the row-cap (20 vs the contract's 80–120); the three skips (G05 / G06 / G08) are blocks the contract does not declare and are a known v1-schema amendment follow-up.
+
+Live Vertex eval rows for two fleet schemas (`toy_2tables` and `delta_astra`) live in [`evals/history.jsonl`](./evals/history.jsonl); the third schema (`library`) and a row matching the post-wiring demo land when the eval runner is next exercised. The regenerated summary lives in [`docs/eval-report.md`](./docs/eval-report.md).
 
 The Playwright e2e suite under `tests/e2e/` is opt-in: it needs `pytest-playwright` and a local Chromium. A one-time setup is `uv add --group dev pytest-playwright` followed by `uv run playwright install chromium`. The 304 number above does not include those e2e tests.
 
