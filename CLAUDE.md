@@ -62,14 +62,19 @@
 | Gate semantics                | `PLAN.md` §6b + `sdg_skill/validator/gates.py`     |
 | Cost / latency budget         | `PLAN.md` §7                                       |
 | Demo backup plan              | `PLAN.md` §9b                                      |
+| Authoring backend (FastAPI)   | `backend/sdg_skill_authoring/`                     |
+| Authoring CLI (wizard)        | `cli/sdg_skill_cli/`                               |
+| Authoring UI (React + Vite)   | `ui/src/`                                          |
+| Authoring tests               | `tests/{unit,integration,e2e}/`                    |
 
 ## Branching
 
 - `main` is the only protected branch.
 - For risky / large changes: feature branch `feat/T<id>-<slug>` → PR → squash.
 - For small fixes: commit directly to main with `T<id>: <summary>`.
-- The Phase-0 burst will commit directly to main (24h budget) — Phase 1
-  switches to PR flow.
+- Authoring-tool campaign (Phases A–E) is shipped; PR flow is the default.
+  Small docs/typo fixes still go directly to `main` with a `T<id>:` prefix
+  when they tie to a task.
 
 ## Common workflows
 
@@ -116,4 +121,17 @@ make typecheck      # mypy --strict sdg_skill
 make demo           # sdg-skill demo --schema examples/schemas/delta_astra.sql --provider vertex
 make demo-fake      # sdg-skill demo ... --dry-run (FakeClient, no network)
 make clean          # rm -rf runs/ .pytest_cache/ .ruff_cache/ .mypy_cache/
+
+# Authoring tool (backend/ + cli/ + ui/) — Python tests need PYTHONPATH=backend:cli
+make authoring-test         # full suite: unit + integration + e2e (Playwright)
+make authoring-unit         # PYTHONPATH=backend:cli pytest tests/unit
+make authoring-integration  # PYTHONPATH=backend:cli pytest tests/integration
+make authoring-e2e          # ui-build then tests/e2e (chromium); boots uvicorn + vite preview
+make authoring-cli          # regenerate examples/delta-astra/expected-specs.md
+make ui-install             # pnpm install in ui/
+make ui-build               # pnpm build in ui/
+make ui-dev                 # vite dev server
+
+# UI gotcha: pnpm is pinned to 10.26.2 in ui/package.json — do not bump.
+# pnpm 10.27.0+ has a documented OOM regression (see commit 914a466).
 ```
