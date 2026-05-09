@@ -43,7 +43,32 @@ def _build_env() -> Environment:
     return env
 
 
+#: Hard cap on the FK-shape-derived row count. Keeps demo wall-clock and
+#: cost bounded for parents with many children, and stays well under any
+#: realistic ``max_output_tokens`` cap when the per-table sizer in
+#: :mod:`sdg_skill.generator.token_budget` is in play. The authored
+#: ``specs.md`` ``rows`` field and the CLI ``--rows`` flag both bypass this
+#: cap when an explicit higher value is requested.
+DEFAULT_ROW_CAP: int = 40
+
+
 def _default_row_counts(schema: ParsedSchema) -> dict[str, int]:
+    """FK-shape-aware default per-table row count, capped at ``DEFAULT_ROW_CAP``.
+
+    Buckets:
+
+    * Tiny lookup tables (no FKs and ≤ 4 columns) → ``5``. Enough to give
+      validators something to score without wasting tokens.
+    * Parents of one or more child tables → ``max(20, 10 × child_count)``,
+      then capped at :data:`DEFAULT_ROW_CAP`. The cap stops a parent of ten
+      children from billing four-figure row counts; FK fan-out variety is
+      preserved up to the cap.
+    * Body tables → ``25``. Comfortably above the statistical-noise floor
+      for the distribution gate (G07) and the null-rate gate (G08).
+
+    Anything above the cap is opted-in explicitly via the contract's
+    ``rows`` field or the CLI ``--rows`` / ``--rows-per-table`` flag.
+    """
     children: dict[str, int] = {t.name: 0 for t in schema.tables}
     for t in schema.tables:
         for fk in t.foreign_keys:
@@ -54,7 +79,10 @@ def _default_row_counts(schema: ParsedSchema) -> dict[str, int]:
         if not table.foreign_keys and len(table.columns) <= 4:
             counts[table.name] = 5
         elif children.get(table.name, 0) >= 1:
-            counts[table.name] = max(20, 10 * children[table.name])
+            counts[table.name] = min(
+                max(20, 10 * children[table.name]),
+                DEFAULT_ROW_CAP,
+            )
         else:
             counts[table.name] = 25
     return counts
