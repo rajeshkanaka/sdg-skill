@@ -23,6 +23,10 @@
 3. Append any architectural decision to `docs/decisions.md`.
 4. `git add -A && git commit -m "T<id>: <one-line summary>"`.
 
+# Most Important Testing protocol
+
+Test like a real human developer using browser tools and running real shell commands. When the user runs this and they get some new errors which can only be seen if you run it like a real human, then your 5 marks will immediately get reduced and your 1 pride star will be lost. You have only 10 pride stars, so don't lose any.
+
 ## Hard rules for this codebase
 
 1. **Vocabulary is fixed.** `specs.md` is the authored YAML
