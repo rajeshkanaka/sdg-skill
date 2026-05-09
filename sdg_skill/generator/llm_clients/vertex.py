@@ -266,7 +266,7 @@ class VertexClient:
         model: str = "gemini-3-flash-preview",
         temperature: float = 0.0,
         top_p: float = 0.95,
-        max_output_tokens: int = 16384,
+        max_output_tokens: int = 32768,
         timeout_seconds: int = 180,
         max_retries: int = 3,
         thinking_budget: int = 0,

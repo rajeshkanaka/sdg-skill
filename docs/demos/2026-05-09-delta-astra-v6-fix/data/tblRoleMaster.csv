@@ -1,0 +1,11 @@
+iPKRoleMasterId,strRoleName,strRoleDescription,iCreatedBy,dtCreatedDate,iModifiedBy,dtModifiedDate,bLogicalDelete
+6f9e8d7c-5b4a-4321-8901-23456789abcd,Organization Admin,Full access to organization settings and users,47069991-7692-49b3-897b-6957724892d5,2021-06-15T09:00:00Z,47069991-7692-49b3-897b-6957724892d5,2021-06-15T09:00:00Z,false
+7a8b9c0d-1e2f-4a5b-6c7d-8e9f0a1b2c3d,Project Manager,Can create and manage drone flight projects,89234156-2231-4c8d-912a-8841239012bc,2021-07-20T10:30:00Z,89234156-2231-4c8d-912a-8841239012bc,2021-07-20T10:30:00Z,false
+8b9c0d1e-2f3a-4b5c-6d7e-8f9a0b1c2d3e,Drone Pilot,Responsible for executing flights and uploading data,a1b2c3d4-e5f6-4a5b-8c9d-0e1f2a3b4c5d,2021-08-12T14:15:00Z,a1b2c3d4-e5f6-4a5b-8c9d-0e1f2a3b4c5d,2021-08-12T14:15:00Z,false
+9c0d1e2f-3a4b-5c6d-7e8f-9a0b1c2d3e4f,Data Analyst,Analyzes orthomosaic images and 3D models,f47ac10b-58cc-4372-a567-0e02b2c3d479,2021-09-05T11:45:00Z,f47ac10b-58cc-4372-a567-0e02b2c3d479,2021-09-05T11:45:00Z,false
+0d1e2f3a-4b5c-6d7e-8f9a-0b1c2d3e4f5a,Viewer,Read-only access to project reports and maps,d9b00001-8523-4f32-9a12-334455667788,2021-10-10T16:20:00Z,d9b00001-8523-4f32-9a12-334455667788,2021-10-10T16:20:00Z,false
+1e2f3a4b-5c6d-7e8f-9a0b-1c2d3e4f5a6b,Safety Officer,Reviews flight safety logs and compliance,e8123456-7890-4abc-def0-1234567890ab,2021-11-22T08:10:00Z,e8123456-7890-4abc-def0-1234567890ab,2021-11-22T08:10:00Z,false
+2f3a4b5c-6d7e-8f9a-0b1c-2d3e4f5a6b7c,GIS Specialist,Handles coordinate systems and spatial accuracy,c730433b-0512-4f5b-97ea-b65159903d6e,2022-01-14T13:50:00Z,c730433b-0512-4f5b-97ea-b65159903d6e,2022-01-14T13:50:00Z,false
+3a4b5c6d-7e8f-9a0b-1c2d-3e4f5a6b7c8d,Client Representative,External stakeholder with access to specific reports,b550e451-6941-4aad-9088-7953fa2d922c,2022-02-28T15:00:00Z,b550e451-6941-4aad-9088-7953fa2d922c,2022-02-28T15:00:00Z,false
+4b5c6d7e-8f9a-0b1c-2d3e-4f5a6b7c8d9e,Billing Admin,Manages subscription and organization invoices,a990b881-7732-4cc1-8112-665544332211,2022-03-18T10:00:00Z,a990b881-7732-4cc1-8112-665544332211,2022-03-18T10:00:00Z,false
+5c6d7e8f-9a0b-1c2d-3e4f-5a6b7c8d9e0f,Support Technician,Internal role for troubleshooting user issues,98765432-10fe-dcba-9876-543210fedcba,2022-04-05T17:30:00Z,98765432-10fe-dcba-9876-543210fedcba,2022-04-05T17:30:00Z,false

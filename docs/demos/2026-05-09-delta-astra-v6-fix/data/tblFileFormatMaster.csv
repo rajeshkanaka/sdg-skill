@@ -1,0 +1,11 @@
+iPKFileFormatMasterId,strFormatName,strFormatDescription,iCreatedBy,dtCreatedDate,iModifiedBy,dtModifiedDate,bLogicalDelete
+78923456-7890-4abc-def0-1234567890ab,GeoTIFF,"High-resolution georeferenced orthomosaic image format",47069991-7692-49b3-897b-6957724892d5,2023-11-15T09:00:00Z,47069991-7692-49b3-897b-6957724892d5,2023-11-15T09:00:00Z,false
+a1234567-8901-4bcd-ef01-234567890abc,OBJ,"Wavefront 3D object file for mesh models",89234156-2231-4c8d-912a-8841239012bc,2023-12-01T10:30:00Z,89234156-2231-4c8d-912a-8841239012bc,2023-12-01T10:30:00Z,false
+b2345678-9012-4cde-f012-34567890abcd,LAS,"Lidar point cloud data exchange format",a1b2c3d4-e5f6-4a5b-8c9d-0e1f2a3b4c5d,2024-01-10T14:20:00Z,a1b2c3d4-e5f6-4a5b-8c9d-0e1f2a3b4c5d,2024-01-10T14:20:00Z,false
+c3456789-0123-4def-0123-4567890abcde,MP4,"Standard video format for flight recordings",f47ac10b-58cc-4372-a567-0e02b2c3d479,2024-02-05T08:45:00Z,f47ac10b-58cc-4372-a567-0e02b2c3d479,2024-02-05T08:45:00Z,false
+d4567890-1234-4efa-1234-567890abcdef,PDF,"Portable Document Format for flight reports",d9b00001-8523-4f32-9a12-334455667788,2024-02-20T16:15:00Z,d9b00001-8523-4f32-9a12-334455667788,2024-02-20T16:15:00Z,false
+e5678901-2345-4fab-2345-678901abcdef,JPEG,"Compressed image format for individual drone shots",e8123456-7890-4abc-def0-1234567890ab,2024-03-12T11:00:00Z,e8123456-7890-4abc-def0-1234567890ab,2024-03-12T11:00:00Z,false
+f6789012-3456-4abc-3456-789012abcdef,PLY,"Polygon File Format for 3D scanner data",c730433b-0512-4f5b-97ea-b65159903d6e,2024-03-25T13:40:00Z,c730433b-0512-4f5b-97ea-b65159903d6e,2024-03-25T13:40:00Z,false
+07890123-4567-4bcd-4567-890123abcdef,PNG,"Lossless image format for site overlays",b550e451-6941-4aad-9088-7953fa2d922c,2024-04-02T09:55:00Z,b550e451-6941-4aad-9088-7953fa2d922c,2024-04-02T09:55:00Z,false
+18901234-5678-4cde-5678-901234abcdef,MOV,"QuickTime movie format for high-quality video",a990b881-7732-4cc1-8112-665544332211,2024-04-18T15:20:00Z,a990b881-7732-4cc1-8112-665544332211,2024-04-18T15:20:00Z,false
+29012345-6789-4def-6789-012345abcdef,TIFF,"Tagged Image File Format for raw sensor data",98765432-10fe-dcba-9876-543210fedcba,2024-05-01T12:10:00Z,98765432-10fe-dcba-9876-543210fedcba,2024-05-01T12:10:00Z,false

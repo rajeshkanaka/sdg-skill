@@ -1,0 +1,244 @@
+{
+  "checks": [
+    {
+      "category": "counts",
+      "detail": "tblCustOrganizations: 10 rows not in [80, 120]; tblInvitationTokens: 10 rows not in [80, 120]; tblProjects: 10 rows not in [80, 120]; tblDroneFlightRequests: 10 rows not in [80, 120]; tblDroneFlights: 10 rows not in [80, 120]; tblOrthomosaicImages: 10 rows not in [80, 120]; tblThreeDModels: 10 rows not in [80, 120]; tblAnnotations: 10 rows not in [80, 120]; tblComments: 10 rows not in [80, 120]; tblMeasurements: 10 rows not in [80, 120]; tblReports: 10 rows not in [80, 120]; tblFileMetadata: 10 rows not in [80, 120]",
+      "id": "G01",
+      "metrics": {
+        "per_table": {
+          "tblAnnotations": {
+            "actual": 10,
+            "max": 120,
+            "min": 80,
+            "status": "out_of_bounds"
+          },
+          "tblComments": {
+            "actual": 10,
+            "max": 120,
+            "min": 80,
+            "status": "out_of_bounds"
+          },
+          "tblCustOrganizations": {
+            "actual": 10,
+            "max": 120,
+            "min": 80,
+            "status": "out_of_bounds"
+          },
+          "tblDroneFlightRequests": {
+            "actual": 10,
+            "max": 120,
+            "min": 80,
+            "status": "out_of_bounds"
+          },
+          "tblDroneFlights": {
+            "actual": 10,
+            "max": 120,
+            "min": 80,
+            "status": "out_of_bounds"
+          },
+          "tblFileFormatMaster": {
+            "actual": 10,
+            "max": 12,
+            "min": 8,
+            "status": "ok"
+          },
+          "tblFileMetadata": {
+            "actual": 10,
+            "max": 120,
+            "min": 80,
+            "status": "out_of_bounds"
+          },
+          "tblInvitationTokens": {
+            "actual": 10,
+            "max": 120,
+            "min": 80,
+            "status": "out_of_bounds"
+          },
+          "tblMeasurements": {
+            "actual": 10,
+            "max": 120,
+            "min": 80,
+            "status": "out_of_bounds"
+          },
+          "tblOrthomosaicImages": {
+            "actual": 10,
+            "max": 120,
+            "min": 80,
+            "status": "out_of_bounds"
+          },
+          "tblProjects": {
+            "actual": 10,
+            "max": 120,
+            "min": 80,
+            "status": "out_of_bounds"
+          },
+          "tblReports": {
+            "actual": 10,
+            "max": 120,
+            "min": 80,
+            "status": "out_of_bounds"
+          },
+          "tblRoleMaster": {
+            "actual": 10,
+            "max": 12,
+            "min": 8,
+            "status": "ok"
+          },
+          "tblThreeDModels": {
+            "actual": 10,
+            "max": 120,
+            "min": 80,
+            "status": "out_of_bounds"
+          },
+          "tblUserMaster": {
+            "actual": 10,
+            "max": 12,
+            "min": 8,
+            "status": "ok"
+          },
+          "tblUserRoles": {
+            "actual": 110,
+            "max": 120,
+            "min": 80,
+            "status": "ok"
+          }
+        }
+      },
+      "name": "row_counts",
+      "status": "fail"
+    },
+    {
+      "category": "integrity",
+      "detail": "880 FK values resolved cleanly",
+      "id": "G02",
+      "metrics": {
+        "checked": 880,
+        "fk_count": 48,
+        "orphans": 0
+      },
+      "name": "fk_orphans",
+      "status": "pass"
+    },
+    {
+      "category": "integrity",
+      "detail": "tblUserRoles: duplicate value for UNIQUE iFKUserMasterId+iFKRoleMasterId (columns=['iFKUserMasterId', 'iFKRoleMasterId'], dup=['a1b2c3d4-e5f6-4a5b-8c9d-0e1f2a3b4c5d', '3a4b5c6d-7e8f-9a0b-1c2d-3e4f5a6b7c8d'])",
+      "id": "G03",
+      "metrics": {
+        "per_table": {
+          "tblUserRoles": [
+            {
+              "columns": [
+                "iFKUserMasterId",
+                "iFKRoleMasterId"
+              ],
+              "constraint": "iFKUserMasterId+iFKRoleMasterId",
+              "duplicate": [
+                "a1b2c3d4-e5f6-4a5b-8c9d-0e1f2a3b4c5d",
+                "3a4b5c6d-7e8f-9a0b-1c2d-3e4f5a6b7c8d"
+              ]
+            }
+          ]
+        }
+      },
+      "name": "uniques",
+      "status": "fail"
+    },
+    {
+      "category": "integrity",
+      "detail": "5 enum column(s) satisfied",
+      "id": "G04",
+      "metrics": {
+        "checked_columns": 5,
+        "violations": 0
+      },
+      "name": "enum_memberships",
+      "status": "pass"
+    },
+    {
+      "category": "integrity",
+      "detail": "no xor_parent relationship declared",
+      "id": "G05",
+      "metrics": {
+        "blocks": 0
+      },
+      "name": "xor_parent_constraint",
+      "status": "skip"
+    },
+    {
+      "category": "integrity",
+      "detail": "no file_url_domain relationship declared",
+      "id": "G06",
+      "metrics": {
+        "blocks": 0
+      },
+      "name": "file_url_domain",
+      "status": "skip"
+    },
+    {
+      "category": "statistics",
+      "detail": "no obvious filler; HIGH-cardinality columns within threshold",
+      "id": "G07",
+      "metrics": {
+        "duplicate_columns": 0,
+        "filler_hits": 0
+      },
+      "name": "distributions",
+      "status": "pass"
+    },
+    {
+      "category": "statistics",
+      "detail": "no null_policy.per_column entries declared",
+      "id": "G08",
+      "metrics": {
+        "policies": 0
+      },
+      "name": "null_rates",
+      "status": "skip"
+    },
+    {
+      "category": "structure",
+      "detail": "ok",
+      "id": "G09",
+      "metrics": {
+        "bytes": 48690,
+        "frontmatter_keys": [
+          "allowed_providers",
+          "default_provider",
+          "description",
+          "emitted_at_utc",
+          "emitted_by",
+          "name",
+          "prompt_template_version",
+          "schema_hash",
+          "version"
+        ],
+        "headings_found": 7,
+        "headings_required": 7
+      },
+      "name": "skill_well_formed",
+      "status": "pass"
+    },
+    {
+      "category": "safety",
+      "detail": "no unsafe content found across CSV cells or skills.md.",
+      "id": "G10",
+      "metrics": {
+        "category_counts": {},
+        "hits": [],
+        "truncated": false
+      },
+      "name": "content_safety",
+      "status": "pass"
+    }
+  ],
+  "finished_at_utc": "2026-05-09T14:03:32+00:00",
+  "passed": false,
+  "run_id": "20260509-135751Z-14c8c6e0",
+  "started_at_utc": "2026-05-09T14:03:32+00:00",
+  "summary": {
+    "fail": 2,
+    "pass": 5,
+    "skip": 3,
+    "total": 10
+  }
+}

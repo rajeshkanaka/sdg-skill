@@ -27,6 +27,7 @@ import re
 from sdg_skill.parser.types import Column, Table
 
 __all__ = [
+    "FLOOR",
     "HARD_CEILING",
     "SAFETY_MARGIN",
     "estimate_csv_output_tokens",
@@ -39,12 +40,29 @@ __all__ = [
 #: Upper bound on any single per-table cap. Sized to comfortably cover the
 #: widest table at a realistic row count without leaving room for a runaway
 #: prompt regression to spend a multi-million-token output.
+#: Empirical ceiling for ``gemini-3-flash-preview``: ``maxOutputTokens`` is
+#: rejected with HTTP 400 above 65,537, so this is the documented hard limit.
 HARD_CEILING: int = 65_536
+
+#: Minimum cap regardless of the per-table estimate. The Vertex API bills
+#: emitted tokens, not the cap, so a generous floor is free; under-budgeting
+#: directly causes ``finish_reason=MAX_TOKENS`` failures. Sized at half of
+#: ``HARD_CEILING`` to leave room for the loop's 1.5× retry to bump the cap
+#: under the API limit.
+#:
+#: This floor backs out the v6 RCA: the per-cell estimates undercount real
+#: Gemini-3 BPE for hex+hyphen patterns (UUIDs in particular). Rather than
+#: chase per-cell calibration against every model release, the floor keeps
+#: typical tables comfortably above their real emission need.
+FLOOR: int = 32_768
 
 #: Multiplicative margin applied to the deterministic per-cell sum so that a
 #: slightly verbose LLM response (e.g. extra whitespace, longer strings) does
-#: not trip ``MAX_TOKENS`` exactly at the boundary.
-SAFETY_MARGIN: float = 1.2
+#: not trip ``MAX_TOKENS`` exactly at the boundary. Empirically tuned against
+#: gemini-3-flash-preview emissions on UUID-heavy junction tables; bumped
+#: from 1.2 → 1.5 in the v6 RCA after live runs at 100 rows showed a 1.8–2.7×
+#: real-to-estimate ratio depending on UUID column density.
+SAFETY_MARGIN: float = 1.5
 
 # ---------------------------------------------------------------------------
 # Per-type token cost
@@ -54,7 +72,13 @@ SAFETY_MARGIN: float = 1.2
 # the side of "slightly too high" — undercounting causes MAX_TOKENS in
 # production; overcounting just widens the cap (the SDK only charges for
 # emitted tokens).
-_UUID_TOKENS: int = 9  # 36-char UUID in BPE tokenises to ~9 tokens.
+#: Empirically measured against gemini-3-flash-preview: a 36-char UUID like
+#: ``4971679c-0691-4991-9991-000000000001`` BPE-tokenises into ~30–40 tokens
+#: (the hyphens segment hex into chunks that don't merge). The previous
+#: estimate of 9 was calibrated against an idealised tokenizer and was the
+#: root cause of MAX_TOKENS truncation on UUID-heavy junction tables. See
+#: ``tests/integration/test_vertex_token_calibration.py`` for the live probe.
+_UUID_TOKENS: int = 35
 _BOOLEAN_TOKENS: int = 2  # "true" / "false".
 _TIMESTAMPTZ_TOKENS: int = 15  # ISO-8601 with timezone offset.
 _INTEGER_TOKENS: int = 4  # signed decimal up to ~10 digits.
@@ -165,4 +189,9 @@ def estimate_csv_output_tokens(table: Table, rows: int) -> int:
     raw = rows * per_row + header
     with_margin = int(raw * SAFETY_MARGIN) + 1  # ceil bias; never lose a token
 
-    return max(_FLOOR_TOKENS, min(with_margin, HARD_CEILING))
+    # Apply the per-call FLOOR. Per-cell estimates undercount real Gemini
+    # BPE on hex/hyphen patterns; rather than chase calibration per model,
+    # we floor the cap at half HARD_CEILING. The cap is free (Vertex bills
+    # emitted, not capped) and a generous floor eliminates MAX_TOKENS
+    # failures for typical contracts.
+    return max(_FLOOR_TOKENS, FLOOR, min(with_margin, HARD_CEILING))

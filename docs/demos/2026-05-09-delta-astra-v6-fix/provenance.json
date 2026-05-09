@@ -1,0 +1,42 @@
+{
+  "code": {
+    "git_commit": "bca3fdf",
+    "platform": "macOS-26.5-arm64-arm-64bit",
+    "python_version": "3.12.11"
+  },
+  "finished_at_utc": "2026-05-09T14:03:32Z",
+  "gate_results_summary": {
+    "fail": 2,
+    "pass": 5,
+    "skip": 3,
+    "total": 10
+  },
+  "llm": {
+    "model": "gemini-3-flash-preview",
+    "model_version": "gemini-3-flash-preview",
+    "provider": "vertex",
+    "seed": null,
+    "temperature": 0.0,
+    "top_p": 0.95,
+    "usage": {
+      "input_tokens": 278282,
+      "output_tokens": 60582,
+      "total_tokens": 338864
+    },
+    "usd_cost": "0.234940",
+    "usd_cost_approximate": true
+  },
+  "package_version": "0.1.0",
+  "prompt_template_version": "1",
+  "run_id": "20260509-135751Z-14c8c6e0",
+  "schema_sha256": "d77a8b52b190048bc655db1d2f5ea0f0807cc7435f87263a5ed3d27981c72864",
+  "skills_sha256": "57d68f0cb842da6081a26c852d7cad467757ac65687d4970e3d2f8201d59c3d0",
+  "spec_sha256": "f20d15b0bfa00648a52742dba23707ffff4d07b2744503718a8ebcb3c02ceba3",
+  "started_at_utc": "2026-05-09T13:57:51Z",
+  "timings_ms": {
+    "compose": 0.0,
+    "generate": 341325.0,
+    "total": 341325.0,
+    "validate": 0.0
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "back_edge_count": 1,
+  "back_edges": [
+    {
+      "child": "tblCustOrganizations",
+      "columns": [
+        "iCreatedBy"
+      ],
+      "parent": "tblUserMaster"
+    }
+  ],
+  "contract_present": true,
+  "contract_sha256": "f20d15b0bfa00648a52742dba23707ffff4d07b2744503718a8ebcb3c02ceba3",
+  "emitted_at_utc": "2026-05-09T13:57:51.090665+00:00",
+  "enum_count": 0,
+  "prompt_template_version": 1,
+  "schema_hash": "sha256:fe3578a02db68ae0a0b6966dfa553ee21e2e037862a571027357006d4bd29c5d",
+  "spec_hash": "sha256:57d68f0cb842da6081a26c852d7cad467757ac65687d4970e3d2f8201d59c3d0",
+  "table_count": 16,
+  "total_rows_target": 1330
+}
