@@ -80,7 +80,7 @@ Place the service-account JSON file at `key.json` in the project root. `key.json
 
 Four steps. The middle two run in the browser; the last is one shell command.
 
-### Step 1 — Save the schema file
+### Step 1 > Save the schema file
 
 Save the database schema as **`schema.sql`** at the project root.
 
@@ -92,7 +92,7 @@ Concrete example on this clone:
 
 The file should hold `CREATE TABLE` statements with primary keys, foreign keys, and check constraints.
 
-### Step 2 — Open the Web UI and author `specs.md`
+### Step 2 > Open the Web UI and author `specs.md`
 
 The UI reads `schema.sql`, walks through three short pages of forms, and produces `specs.md`.
 
@@ -118,7 +118,7 @@ Open a browser at **http://127.0.0.1:5173** and walk the three pages:
 
 The browser saves `specs.md` to the default download folder (typically `~/Downloads/`).
 
-### Step 3 — Move `specs.md` next to `schema.sql`
+### Step 3 > Move `specs.md` next to `schema.sql`
 
 The downloaded file must sit beside `schema.sql` at the project root:
 
@@ -134,7 +134,7 @@ After this step the project root contains both files:
 └── specs.md          # the contract (Step 2)
 ```
 
-### Step 4 — Run one command and get CSVs
+### Step 4 > Run one command and get CSVs
 
 Stop the backend and UI from Step 2 (`Ctrl-C` in both terminals). Make sure the four `GOOGLE_*` env vars from the credentials section are exported. Then:
 
@@ -152,7 +152,7 @@ Typical wall-clock for a 16-table schema: 4–6 minutes. Typical cost: $0.15–$
 
 When the run finishes, the terminal prints a summary table and the run dir path.
 
-### Step 5 — Find the CSVs
+### Step 5 > Find the CSVs
 
 Each run writes to `runs/<run-id>/`. Concrete example after a successful Delta Astra run:
 
