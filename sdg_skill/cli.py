@@ -48,6 +48,7 @@ from sdg_skill.composer.contract_loader import (
     load_contract,
 )
 from sdg_skill.generator.llm_clients.vertex import (
+    EmptyVertexResponseError,
     MissingVertexEnvError,
     VertexClient,
 )
@@ -93,6 +94,67 @@ from sdg_skill.validator.runner import (
 # clear message until the providers actually exist.
 _SUPPORTED_PROVIDERS_PHASE_0: tuple[str, ...] = ("vertex",)
 _RESERVED_PROVIDERS_PHASE_1: tuple[str, ...] = ("anthropic", "openai", "ollama")
+
+
+def _print_empty_vertex_diagnostic(exc: EmptyVertexResponseError) -> None:
+    """Render the structured diagnostic for an empty Vertex response.
+
+    The CLI surfaces every field on the error so a future operator sees
+    the cause in one read instead of running ``git log`` and rerunning.
+    Each branch maps a documented ``finish_reason`` (or a populated
+    ``block_reason``) to a concrete remediation hint.
+    """
+    err.print(f"[red]error:[/red] {exc}")
+
+    if exc.safety_ratings:
+        rendered = ", ".join(
+            f"{r['category']}={r['probability']}" for r in exc.safety_ratings
+        )
+        err.print(f"  safety_ratings: {rendered}")
+
+    hint = _empty_response_remediation_hint(
+        finish_reason=exc.finish_reason,
+        block_reason=exc.block_reason,
+        output_tokens=exc.output_tokens,
+    )
+    err.print(f"  remediation: {hint}")
+
+
+def _empty_response_remediation_hint(
+    *,
+    finish_reason: str | None,
+    block_reason: str | None,
+    output_tokens: int,
+) -> str:
+    """One-line remediation hint keyed on the documented finish_reason."""
+    if finish_reason == "MAX_TOKENS":
+        return (
+            f"output_tokens={output_tokens} hit the per-call cap; lower "
+            "--rows-per-table or report the (table, row count) pair so the "
+            "estimator can be tuned"
+        )
+    if finish_reason in {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII"}:
+        return (
+            "the model self-blocked the candidate; tune safety_settings "
+            "in vertex.py or revise the prompt to avoid the harm category"
+        )
+    if finish_reason == "RECITATION":
+        return (
+            "the model approached training-data recitation; re-run with a "
+            "higher temperature or reduce rows for this table"
+        )
+    if block_reason is not None:
+        return (
+            f"the prompt itself was blocked (block_reason={block_reason}); "
+            "tune safety_settings or revise the prompt content"
+        )
+    if finish_reason in {None, "OTHER", "LANGUAGE"}:
+        return (
+            "transient or unclassified empty response; re-run once. If the "
+            "failure persists, report the table name and parsed_schema."
+        )
+    return f"unrecognised finish_reason={finish_reason!r}; report this run."
+
 
 app = typer.Typer(
     add_completion=False,
@@ -461,6 +523,9 @@ def generate(
             client=client,
             rows_per_table=rows_per_table,
         )
+    except EmptyVertexResponseError as exc:
+        _print_empty_vertex_diagnostic(exc)
+        raise typer.Exit(code=2) from exc
     except (MalformedCsvFenceError, HeaderMismatchError) as exc:
         err.print(f"[red]error:[/red] generation failed: {exc}")
         raise typer.Exit(code=2) from exc
@@ -1122,6 +1187,9 @@ def demo(
             client=client,
             rows_per_table=rows_per_table,
         )
+    except EmptyVertexResponseError as exc:
+        _print_empty_vertex_diagnostic(exc)
+        raise typer.Exit(code=2) from exc
     except (MalformedCsvFenceError, HeaderMismatchError) as exc:
         err.print(f"[red]error:[/red] generation failed: {exc}")
         raise typer.Exit(code=2) from exc

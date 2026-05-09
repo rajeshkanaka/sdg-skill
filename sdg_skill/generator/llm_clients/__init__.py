@@ -63,10 +63,16 @@ class CompletionResult:
 class LLMClient(Protocol):
     """The contract every concrete provider must satisfy.
 
-    The generator loop calls :meth:`complete` once per row. The
+    The generator loop calls :meth:`complete` once per table. The
     ``parent_pools`` mapping carries the FK parent values the provider
     is allowed to draw from; concrete providers that bake parents into
     the prompt string upstream may ignore the argument.
+
+    ``max_output_tokens`` is an optional per-call override. The loop
+    sizes the cap from the parsed schema and the contract row count via
+    :mod:`sdg_skill.generator.token_budget` and passes the result here.
+    Providers may honour the kwarg or ignore it; the contract is that
+    accepting it does not alter behaviour for callers that pass ``None``.
     """
 
     def complete(
@@ -75,5 +81,6 @@ class LLMClient(Protocol):
         *,
         table: str,
         parent_pools: Mapping[str, list[str]],
+        max_output_tokens: int | None = None,
     ) -> CompletionResult:
         ...

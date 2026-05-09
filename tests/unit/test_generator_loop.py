@@ -96,8 +96,9 @@ class _NoFenceClient:
         *,
         table: str,
         parent_pools: Mapping[str, list[str]],
+        max_output_tokens: int | None = None,
     ) -> CompletionResult:
-        _ = prompt, table, parent_pools
+        _ = prompt, table, parent_pools, max_output_tokens
         self.calls += 1
         return CompletionResult(
             text="(no fence at all)",
@@ -133,8 +134,9 @@ class _BadHeaderClient:
         *,
         table: str,
         parent_pools: Mapping[str, list[str]],
+        max_output_tokens: int | None = None,
     ) -> CompletionResult:
-        _ = prompt, parent_pools
+        _ = prompt, parent_pools, max_output_tokens
         body = "name,id,email,created_at\nAuthor,1,a@example.com,2024-01-01T00:00:00Z"
         text = f"```csv table={table}\n{body}\n```\n"
         return CompletionResult(
@@ -203,8 +205,9 @@ class _CyclePromptInspector:
         *,
         table: str,
         parent_pools: Mapping[str, list[str]],
+        max_output_tokens: int | None = None,
     ) -> CompletionResult:
-        _ = parent_pools
+        _ = parent_pools, max_output_tokens
         self.prompts[table] = prompt
         body = f"id,{'b_id' if table == 'a' else 'a_id'}\n1,\n2,\n"
         text = f"```csv table={table}\n{body}\n```\n"

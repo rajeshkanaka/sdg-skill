@@ -67,7 +67,11 @@ from sdg_skill.generator.llm_clients import (
 )
 from sdg_skill.io.redact import redact_str
 
-__all__ = ["MissingVertexEnvError", "VertexClient"]
+__all__ = [
+    "EmptyVertexResponseError",
+    "MissingVertexEnvError",
+    "VertexClient",
+]
 
 log = logging.getLogger(__name__)
 
@@ -86,6 +90,97 @@ _BOOTSTRAP_SNIPPET = (
 )
 
 _RETRYABLE_STATUS = frozenset({429, 503, 504})
+
+#: Documented :class:`google.genai.types.FinishReason` values that signal a
+#: deterministic rejection — retrying with the same prompt re-trips the
+#: same filter. The loop classifies these and skips the retry.
+#:
+#: Source: ``/googleapis/python-genai`` SDK docs (``docs/genai.html``).
+_DETERMINISTIC_FINISH_REASONS: frozenset[str] = frozenset(
+    {
+        "SAFETY",
+        "RECITATION",
+        "PROHIBITED_CONTENT",
+        "BLOCKLIST",
+        "SPII",
+    }
+)
+
+
+class EmptyVertexResponseError(RuntimeError):
+    """Vertex returned a response with no text content.
+
+    Carries every diagnostic field the SDK exposes so the caller (the
+    generator loop or the CLI verb) can attribute the cause without a
+    second call:
+
+    * ``finish_reason`` — value of ``raw.candidates[0].finish_reason``
+      when at least one candidate was produced. ``None`` when the prompt
+      was rejected before any candidate was generated.
+    * ``block_reason`` — value of ``raw.prompt_feedback.block_reason``
+      when the prompt itself was blocked. ``None`` otherwise.
+    * ``safety_ratings`` — list of ``{"category", "probability"}`` dicts
+      drawn from either the candidate or the prompt feedback, whichever
+      is populated. Empty list when neither side surfaced ratings.
+    * ``output_tokens`` — ``raw.usage_metadata.candidates_token_count``.
+      Useful for distinguishing ``MAX_TOKENS`` (non-zero output before
+      the cap was hit) from a hard refusal (zero output).
+    * ``table`` — name of the table the call was for. Carried so the
+      generator loop can surface "which table" without bookkeeping.
+
+    Source of truth for the documented enum values: Google Gen AI Python
+    SDK (``/googleapis/python-genai``, ``docs/genai.html``) — values
+    include ``STOP``, ``MAX_TOKENS``, ``SAFETY``, ``RECITATION``,
+    ``LANGUAGE``, ``OTHER``, ``BLOCKLIST``, ``PROHIBITED_CONTENT``,
+    ``SPII``, ``MALFORMED_FUNCTION_CALL``, ``IMAGE_*``.
+    """
+
+    def __init__(
+        self,
+        *,
+        table: str,
+        finish_reason: str | None,
+        block_reason: str | None,
+        safety_ratings: list[dict[str, str]],
+        output_tokens: int,
+        prompt_tokens: int,
+    ) -> None:
+        self.table = table
+        self.finish_reason = finish_reason
+        self.block_reason = block_reason
+        self.safety_ratings = safety_ratings
+        self.output_tokens = output_tokens
+        self.prompt_tokens = prompt_tokens
+        super().__init__(self._format())
+
+    def _format(self) -> str:
+        cause = (
+            f"finish_reason={self.finish_reason}"
+            if self.finish_reason is not None
+            else f"block_reason={self.block_reason}"
+        )
+        return (
+            f"empty Vertex response for table={self.table!r}: "
+            f"{cause}, output_tokens={self.output_tokens}, "
+            f"prompt_tokens={self.prompt_tokens}"
+        )
+
+    @property
+    def is_deterministic(self) -> bool:
+        """Retrying with the same prompt would re-trip the same filter.
+
+        True for ``finish_reason`` values in
+        :data:`_DETERMINISTIC_FINISH_REASONS` and for any populated
+        ``block_reason`` (prompt-side blocks always re-trip).
+        """
+        if self.finish_reason in _DETERMINISTIC_FINISH_REASONS:
+            return True
+        return self.block_reason is not None
+
+    @property
+    def is_max_tokens(self) -> bool:
+        """The model ran out of output tokens before the fence closed."""
+        return self.finish_reason == "MAX_TOKENS"
 
 
 class MissingVertexEnvError(RuntimeError):
@@ -207,6 +302,7 @@ class VertexClient:
         *,
         table: str,
         parent_pools: Mapping[str, list[str]],
+        max_output_tokens: int | None = None,
     ) -> CompletionResult:
         """Issue one ``generate_content`` call against Vertex.
 
@@ -215,14 +311,32 @@ class VertexClient:
         bakes parent values into the prompt string upstream (the
         generator loop in E2 owns that step), so the argument is
         accepted and ignored here.
+
+        ``max_output_tokens``, when supplied, overrides the instance
+        default for this single call only — the loop sizes the cap from
+        the parsed schema and contract row count via
+        :mod:`sdg_skill.generator.token_budget`. ``None`` falls back to
+        the constructor default.
+
+        Raises:
+            EmptyVertexResponseError: the SDK returned a response with no
+                text content. The error carries ``finish_reason``,
+                ``block_reason``, ``safety_ratings``, and the token
+                counts from ``usage_metadata`` so the caller can attribute
+                the cause without a second call.
         """
         _ = parent_pools  # Reserved for future per-call parent injection.
-        _ = table  # The composer prefixes the prompt with the table name.
+
+        effective_max_output = (
+            max_output_tokens
+            if max_output_tokens is not None
+            else self.max_output_tokens
+        )
 
         config = genai_types.GenerateContentConfig(
             temperature=self.temperature,
             top_p=self.top_p,
-            max_output_tokens=self.max_output_tokens,
+            max_output_tokens=effective_max_output,
             thinking_config=genai_types.ThinkingConfig(
                 thinking_budget=self.thinking_budget,
             ),
@@ -234,6 +348,8 @@ class VertexClient:
 
         usage = _usage_from_response(raw)
         text = _text_from_response(raw)
+        if not text:
+            raise _diagnose_empty_response(raw=raw, table=table, usage=usage)
         model_version = getattr(raw, "model_version", None) or self.model
 
         return CompletionResult(
@@ -345,12 +461,83 @@ def _usage_from_response(raw: genai_types.GenerateContentResponse) -> UsageMetad
 def _text_from_response(raw: genai_types.GenerateContentResponse) -> str:
     """Return the response text, falling back to the empty string.
 
-    The SDK exposes a ``text`` shortcut on the response object. When a
-    safety filter triggers there may be no text part; return ``""`` so
-    the caller decides whether to treat that as a row failure.
+    The SDK exposes a ``text`` shortcut on the response object. When the
+    response has no text part — safety filter, ``MAX_TOKENS`` at the
+    boundary, prompt-side block — this returns ``""``. The caller
+    (:meth:`VertexClient.complete`) inspects the same response via
+    :func:`_diagnose_empty_response` to decide whether to raise
+    :class:`EmptyVertexResponseError`.
     """
     text = getattr(raw, "text", None)
     return text or ""
+
+
+def _diagnose_empty_response(
+    *,
+    raw: genai_types.GenerateContentResponse,
+    table: str,
+    usage: UsageMetadata,
+) -> EmptyVertexResponseError:
+    """Build an :class:`EmptyVertexResponseError` from a no-text response.
+
+    Reads ``raw.candidates[0].finish_reason`` and ``safety_ratings`` when
+    a candidate exists; falls back to ``raw.prompt_feedback.block_reason``
+    when the prompt itself was blocked (no candidates). Either path
+    produces an error instance the caller can ``raise``.
+    """
+    finish_reason: str | None = None
+    candidate_safety: list[dict[str, str]] = []
+
+    candidates = getattr(raw, "candidates", None) or []
+    if candidates:
+        first = candidates[0]
+        finish_reason = _enum_value(getattr(first, "finish_reason", None))
+        candidate_safety = _safety_ratings_to_dicts(
+            getattr(first, "safety_ratings", None)
+        )
+
+    block_reason: str | None = None
+    prompt_safety: list[dict[str, str]] = []
+    feedback = getattr(raw, "prompt_feedback", None)
+    if feedback is not None:
+        block_reason = _enum_value(getattr(feedback, "block_reason", None))
+        prompt_safety = _safety_ratings_to_dicts(
+            getattr(feedback, "safety_ratings", None)
+        )
+
+    safety_ratings = candidate_safety or prompt_safety
+
+    return EmptyVertexResponseError(
+        table=table,
+        finish_reason=finish_reason,
+        block_reason=block_reason,
+        safety_ratings=safety_ratings,
+        output_tokens=usage.output_tokens,
+        prompt_tokens=usage.input_tokens,
+    )
+
+
+def _enum_value(value: object) -> str | None:
+    """Coerce an SDK enum (or string) to its string name; ``None`` stays None."""
+    if value is None:
+        return None
+    name = getattr(value, "name", None)
+    if isinstance(name, str) and name:
+        return name
+    return str(value)
+
+
+def _safety_ratings_to_dicts(ratings: object) -> list[dict[str, str]]:
+    """Normalise an SDK safety-ratings list into JSON-friendly dicts."""
+    if not ratings:
+        return []
+    out: list[dict[str, str]] = []
+    for rating in ratings:  # type: ignore[attr-defined]
+        category = _enum_value(getattr(rating, "category", None)) or ""
+        probability = _enum_value(getattr(rating, "probability", None)) or ""
+        if category or probability:
+            out.append({"category": category, "probability": probability})
+    return out
 
 
 # VertexClient satisfies LLMClient by duck typing; no runtime check.
