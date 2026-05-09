@@ -152,6 +152,8 @@ Typical wall-clock for a 16-table schema: 4–6 minutes. Typical cost: $0.15–$
 
 When the run finishes, the terminal prints a summary table and the run dir path.
 
+![alt text](sdg_output.png)
+
 ### Step 5 > Find the CSVs
 
 Each run writes to `runs/<run-id>/`. Concrete example after a successful Delta Astra run:
