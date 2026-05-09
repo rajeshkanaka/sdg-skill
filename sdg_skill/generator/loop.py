@@ -38,6 +38,11 @@ from sdg_skill.generator.llm_clients import (
     LLMClient,
     UsageMetadata,
 )
+from sdg_skill.generator.llm_clients.vertex import EmptyVertexResponseError
+from sdg_skill.generator.token_budget import (
+    HARD_CEILING,
+    estimate_csv_output_tokens,
+)
 from sdg_skill.parser.serialize import to_dict as _parsed_to_dict
 from sdg_skill.parser.types import ParsedSchema, Table
 
@@ -135,11 +140,17 @@ def generate(
             parent_pools=parent_pools,
             rows_per_table=rows_per_table,
         )
+        rows_for_table = _resolve_rows_for_table(
+            skills_md=skills_md,
+            table_name=table.name,
+            override=rows_per_table,
+        )
         emission = _emit_table(
             client=client,
             table=table,
             prompt=prompt,
             parent_pools=parent_pools,
+            rows=rows_for_table,
         )
         emissions.append(emission)
         _accumulate_parent_pools(
@@ -242,20 +253,103 @@ def _render_parent_pools(
 # ---------------------------------------------------------------------------
 
 
+def _resolve_rows_for_table(
+    *,
+    skills_md: str,
+    table_name: str,
+    override: int | None,
+) -> int:
+    """Return the row count the LLM is asked to emit for ``table_name``.
+
+    Resolution order:
+
+    1. ``override`` when not ``None`` — the CLI's ``--rows-per-table`` flag
+       takes precedence over what ``skills.md`` says for every table.
+    2. The ``*(rows: N)*`` marker on the table's section header inside
+       ``skills.md`` (rendered by the composer from the contract's row count).
+    3. Conservative fallback (``50``) when neither source is available —
+       still produces a non-zero token-budget estimate.
+    """
+    if override is not None:
+        return override
+    pattern = re.compile(
+        rf"###\s+{re.escape(table_name)}\b.*?\*\(rows:\s*(?P<n>\d+)\)\*",
+        re.DOTALL,
+    )
+    match = pattern.search(skills_md)
+    if match:
+        return int(match.group("n"))
+    return 50
+
+
 def _emit_table(
     *,
     client: LLMClient,
     table: Table,
     prompt: str,
     parent_pools: Mapping[tuple[str, str], list[str]],
+    rows: int,
 ) -> TableEmission:
-    """Call the client (with one retry on missing fence) and parse the result."""
+    """Call the client and parse the result.
+
+    Sizes ``max_output_tokens`` per-table from the parsed schema and the
+    contract's row count via :func:`estimate_csv_output_tokens`. Retry
+    behaviour is split by failure mode:
+
+    * :class:`MalformedCsvFenceError` — text was returned but the parser
+      could not find the fenced csv block. Retried once with the same
+      prompt and cap (the existing Phase-0 contract).
+    * :class:`EmptyVertexResponseError` — the SDK returned no text.
+      Classified by ``finish_reason``:
+
+      - **deterministic** (``SAFETY`` / ``RECITATION`` /
+        ``PROHIBITED_CONTENT`` / ``BLOCKLIST`` / ``SPII``) or any prompt-
+        side block: re-raise without retry. Retrying with the same prompt
+        re-trips the same filter; surfacing the diagnostic immediately is
+        what the caller actually needs.
+      - **MAX_TOKENS**: retry once with the cap raised by 50% (clamped at
+        :data:`HARD_CEILING`). Most production callers picked a cap that
+        was just under the threshold; one bumped retry usually wins.
+      - **other** (``OTHER`` / ``LANGUAGE`` / unknown): retry once with
+        the same cap.
+    """
     expected_columns = _expected_columns(table)
     pool_view = _flatten_parent_pools(parent_pools)
+    cap = estimate_csv_output_tokens(table, rows=rows)
 
     try:
-        result = client.complete(prompt, table=table.name, parent_pools=pool_view)
-        header, rows, raw_fence = _parse_csv_fence(
+        result = client.complete(
+            prompt,
+            table=table.name,
+            parent_pools=pool_view,
+            max_output_tokens=cap,
+        )
+        header, rows_out, raw_fence = _parse_csv_fence(
+            text=result.text,
+            expected_table=table.name,
+            expected_columns=expected_columns,
+        )
+    except EmptyVertexResponseError as empty_exc:
+        if empty_exc.is_deterministic:
+            # Same prompt + same filter = same outcome. Surface immediately.
+            raise
+        next_cap = min(int(cap * 1.5), HARD_CEILING) if empty_exc.is_max_tokens else cap
+        log.warning(
+            "empty response for table=%s on attempt 1 (finish_reason=%s, "
+            "block_reason=%s, output_tokens=%s); retrying once with cap=%s",
+            table.name,
+            empty_exc.finish_reason,
+            empty_exc.block_reason,
+            empty_exc.output_tokens,
+            next_cap,
+        )
+        result = client.complete(
+            prompt,
+            table=table.name,
+            parent_pools=pool_view,
+            max_output_tokens=next_cap,
+        )
+        header, rows_out, raw_fence = _parse_csv_fence(
             text=result.text,
             expected_table=table.name,
             expected_columns=expected_columns,
@@ -265,8 +359,13 @@ def _emit_table(
             "missing csv fence for table=%s on attempt 1; retrying once",
             table.name,
         )
-        result = client.complete(prompt, table=table.name, parent_pools=pool_view)
-        header, rows, raw_fence = _parse_csv_fence(
+        result = client.complete(
+            prompt,
+            table=table.name,
+            parent_pools=pool_view,
+            max_output_tokens=cap,
+        )
+        header, rows_out, raw_fence = _parse_csv_fence(
             text=result.text,
             expected_table=table.name,
             expected_columns=expected_columns,
@@ -275,7 +374,7 @@ def _emit_table(
     return TableEmission(
         table=table.name,
         header=header,
-        rows=rows,
+        rows=rows_out,
         raw_fence=raw_fence,
         usage=result.usage,
         model=result.model,

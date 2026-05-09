@@ -351,6 +351,73 @@ Three "Path B+ → A−" increments are still on the books: reproducibility (`se
 
 ---
 
+## Phase G — empty-Vertex diagnostics + per-table output sizing
+
+Driven by a live failure on Delta Astra `tblProjects`: Vertex returned
+an empty body, the parser raised `MalformedCsvFenceError("payload[:500]=''")`,
+and the team had no visibility into whether the cause was `MAX_TOKENS`,
+`SAFETY`, `RECITATION`, or another `finish_reason`. The current code
+discards `raw.candidates[0].finish_reason`, `raw.prompt_feedback.block_reason`,
+and `safety_ratings`, leaving every empty response indistinguishable.
+
+The static 16,384-token output cap is also too small for any wide table
+at the contract's row count (e.g. `tblProjects`: 100 rows × 15 cols
+≈ 25,600 tokens). A contract-aware tool should size the cap from the
+parsed schema and contract row count, not a hand-tuned default.
+
+Source of truth for `finish_reason` enum values: Google Gen AI Python
+SDK (`/googleapis/python-genai`, v1.33.0) — possible values include
+`STOP`, `MAX_TOKENS`, `SAFETY`, `RECITATION`, `LANGUAGE`, `OTHER`,
+`BLOCKLIST`, `PROHIBITED_CONTENT`, `SPII`, `MALFORMED_FUNCTION_CALL`,
+`IMAGE_*`. Source: `docs/genai.html` in the SDK repo.
+
+- [ ] **T50** Tests for `sdg_skill.generator.token_budget`. Pure-function
+  coverage of `estimate_csv_output_tokens(table, rows)`: per-cell estimates
+  for UUID / VARCHAR(N) / TEXT / TIMESTAMPTZ / BOOLEAN / INTEGER / NUMERIC,
+  CSV delimiter overhead, 1.2× safety margin, hard ceiling at 65,536.
+  Lives at `tests/unit/test_token_budget.py`. **Acceptance:** every test
+  imports `estimate_csv_output_tokens`, fails red on a fresh checkout,
+  and pins token-cost arithmetic so future tweaks are intentional.
+- [ ] **T51** Tests for empty-Vertex diagnostics in
+  `sdg_skill.generator.llm_clients.vertex`. Establishes the SDK mock
+  pattern by patching `genai.Client.models.generate_content` with
+  synthetic `GenerateContentResponse` objects covering each documented
+  empty-text shape (`finish_reason ∈ {SAFETY, MAX_TOKENS, RECITATION,
+  PROHIBITED_CONTENT, BLOCKLIST}` and `prompt_feedback.block_reason`
+  with no candidates) plus a control case with non-empty text. Asserts
+  `VertexClient.complete()` raises `EmptyVertexResponseError` carrying
+  `finish_reason`, `block_reason`, `safety_ratings`, `output_tokens`,
+  `table`. Asserts the per-call `max_output_tokens` override is honoured.
+  Lives at `tests/unit/test_vertex_client_diagnostics.py`. **Acceptance:**
+  six failing test cases on a fresh checkout; pins the diagnostic contract.
+- [ ] **T52** Implement Phase G. Lands:
+  - `sdg_skill/generator/token_budget.py` — pure module exposing
+    `estimate_csv_output_tokens(table, rows) -> int` with `HARD_CEILING`
+    and `SAFETY_MARGIN` constants.
+  - `sdg_skill/generator/llm_clients/vertex.py` — `EmptyVertexResponseError`,
+    `_diagnose_empty_response(raw, table, prompt_token_count)`, per-call
+    `max_output_tokens: int | None = None` override on `complete()`,
+    raise on empty text after `_text_from_response`.
+  - `sdg_skill/generator/llm_clients/__init__.py` — extend `LLMClient`
+    Protocol's `complete` signature with the optional `max_output_tokens`
+    kwarg so future providers can honour or ignore it.
+  - `sdg_skill/generator/loop.py` — import and use
+    `estimate_csv_output_tokens` to size each call; classify
+    `EmptyVertexResponseError`: `{SAFETY, RECITATION, PROHIBITED_CONTENT,
+    BLOCKLIST, SPII}` → no retry, re-raise; `MAX_TOKENS` → retry once
+    with cap × 1.5 (capped at `HARD_CEILING`); other → retry once with
+    same cap.
+  - `sdg_skill/cli.py` — catch `EmptyVertexResponseError` in `generate`
+    and `demo` verbs, print structured diagnostic block + remediation
+    hint per `finish_reason`, exit 2.
+  - `README.md` — three Troubleshooting rows for the documented
+    empty-response failure modes.
+  **Acceptance:** T50 + T51 tests green; full pytest sweep green
+  (≥ 333 tests, coverage ≥ 85%); ruff and mypy --strict clean; one
+  squash-merge PR.
+
+---
+
 ## Phase-0 critical path (24-hour budget)
 
 ```

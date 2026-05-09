@@ -56,10 +56,12 @@ class ReplayClient:
         *,
         table: str,
         parent_pools: Mapping[str, list[str]],
+        max_output_tokens: int | None = None,
     ) -> CompletionResult:
         """Return the canned csv for ``table`` wrapped in a csv fence."""
         _ = prompt  # The replay client does not consult the prompt.
         _ = parent_pools  # The replay client does not consult parent pools.
+        _ = max_output_tokens  # Replay never hits a token cap.
 
         path = self._canned_dir / f"{table}.csv"
         if not path.is_file():
