@@ -57,3 +57,6 @@ user_prompt.md
 
 # Playwright MCP browser cache (auto-created by Chromium during e2e tests)
 .playwright-mcp/
+
+# Skill-creator evaluation workspaces
+.claude/skills/*-workspace/
