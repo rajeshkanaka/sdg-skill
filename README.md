@@ -63,16 +63,30 @@ That is the full bootstrap. No database needed.
 
 ### Vertex AI credentials
 
-The generator calls Google Gemini through Vertex AI. Four environment variables wire it up:
+The generator calls Google Gemini through Vertex AI. Five environment variables wire it up — put them in a `.env` file at the project root (gitignored) or export them in your shell. The CLI auto-loads `.env` on every invocation; existing shell exports always win over `.env` values.
 
-```bash
-export GOOGLE_APPLICATION_CREDENTIALS="$(pwd)/key.json"
-export GOOGLE_GENAI_USE_VERTEXAI=1
-export GOOGLE_CLOUD_LOCATION="global"
-export GOOGLE_CLOUD_PROJECT="<gcp-project-id>"
+```ini
+# .env  (copy this block, edit values, save as .env at the project root)
+
+# Pick the LLM model. One of:
+#   gemini-3-flash-preview   (default; preview, GLOBAL endpoint)
+#   gemini-3.1-flash-lite    (preview, GLOBAL endpoint, cheapest preview)
+#   gemini-3.1-pro-preview   (preview, GLOBAL endpoint, most capable)
+#   gemini-2.5-pro           (GA, REGIONAL endpoint, e.g. us-central1)
+#   gemini-2.5-flash-lite    (GA, REGIONAL endpoint, cheapest GA)
+SDG_SKILL_VERTEX_MODEL=gemini-3-flash-preview
+
+GOOGLE_APPLICATION_CREDENTIALS=./key.json
+GOOGLE_GENAI_USE_VERTEXAI=1
+# Use 'global' for any gemini-3-* / gemini-3.1-* preview model.
+# Use a regional value (e.g. us-central1) for gemini-2.5-* GA models.
+GOOGLE_CLOUD_LOCATION=global
+GOOGLE_CLOUD_PROJECT=<gcp-project-id>
 ```
 
-Place the service-account JSON file at `key.json` in the project root. `key.json`, `*-key.json`, and `*.serviceaccount.json` are gitignored.
+Place the service-account JSON file at `key.json` in the project root. `key.json`, `*-key.json`, `*.serviceaccount.json`, and every `.env*` (except `.env.example`) are gitignored.
+
+To switch models, edit one line in `.env` and re-run. Pricing entries for the five supported models live in `sdg_skill/generator/pricing.py`.
 
 ---
 

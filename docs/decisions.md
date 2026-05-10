@@ -44,7 +44,10 @@ Vertex AI configured with Gemini already.
 
 ### Decision
 - Default provider: `vertex`.
-- Default model: `gemini-2.5-flash` (configurable via `SDG_SKILL_VERTEX_MODEL`).
+- Default model: `gemini-3-flash-preview` (configurable via the
+  `SDG_SKILL_VERTEX_MODEL` env var, set in `.env` or the shell — the CLI
+  calls `dotenv.load_dotenv()` at import). Pricing for the supported
+  set lives in `sdg_skill/generator/pricing.py`.
 - Temperature: `0` (mandatory, not configurable in P0).
 - Timeout: 30s per call.
 - Retry: exponential backoff, max 3 attempts, jitter.

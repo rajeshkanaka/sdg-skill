@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any
 
 import typer
+from dotenv import load_dotenv
 from rich.console import Console
 from rich.table import Table
 
@@ -87,6 +88,11 @@ from sdg_skill.validator.g09_well_formed import check as check_well_formed
 from sdg_skill.validator.runner import (
     validate_run as _validate_run,
 )
+
+# Load .env at CLI import so SDG_SKILL_VERTEX_MODEL and the GOOGLE_*
+# bootstrap vars are visible to every verb without per-call boilerplate.
+# No-op when .env is absent. Existing shell exports always win.
+load_dotenv()
 
 # Phase-0 ships only the Vertex provider. The list below is the typed
 # allow-list the ``generate`` verb compares against; the names that
@@ -434,8 +440,7 @@ def generate(
         "vertex",
         "--provider",
         help=(
-            "LLM provider. Phase 0 ships only 'vertex'; "
-            "anthropic, openai, ollama land in Phase 1."
+            "LLM provider. Phase 0 ships only 'vertex'; anthropic, openai, ollama land in Phase 1."
         ),
     ),
     rows_per_table: int
@@ -443,8 +448,7 @@ def generate(
         None,
         "--rows-per-table",
         help=(
-            "Override the per-table volume. Defaults to the value declared "
-            "in skills.md §2."
+            "Override the per-table volume. Defaults to the value declared in skills.md §2."
         ),
     ),
     schema_path: Path
@@ -503,8 +507,7 @@ def generate(
         raise typer.Exit(code=2) from exc
     except Exception as exc:  # noqa: BLE001 — surface the load error verbatim.
         err.print(
-            f"[red]error:[/red] could not load parsed schema "
-            f"from {parsed_schema_path}: {exc}"
+            f"[red]error:[/red] could not load parsed schema from {parsed_schema_path}: {exc}"
         )
         raise typer.Exit(code=2) from exc
 
@@ -987,8 +990,7 @@ def demo(
         "vertex",
         "--provider",
         help=(
-            "LLM provider. Phase 0 ships only 'vertex'; "
-            "anthropic, openai, ollama land in Phase 1."
+            "LLM provider. Phase 0 ships only 'vertex'; anthropic, openai, ollama land in Phase 1."
         ),
     ),
     rows_per_table: int
@@ -1258,8 +1260,7 @@ def demo(
     write_manifest(manifest_dict, run_dir)
 
     err.print(
-        f"[bold]generate[/bold] → wrote {len(rows_emitted)} CSVs, "
-        f"manifest.json, provenance.json"
+        f"[bold]generate[/bold] → wrote {len(rows_emitted)} CSVs, manifest.json, provenance.json"
     )
 
     # ------------------------------------------------------------------
