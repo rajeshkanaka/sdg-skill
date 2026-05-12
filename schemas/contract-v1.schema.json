@@ -231,10 +231,10 @@
       "type": "object",
       "minProperties": 1,
       "patternProperties": {
-        "^tbl[A-Za-z0-9_]+$": { "$ref": "#/$defs/TableSpec" }
+        "^[A-Za-z_][A-Za-z0-9_]*$": { "$ref": "#/$defs/TableSpec" }
       },
       "additionalProperties": false,
-      "description": "Keys are table names; convention is the `tbl` prefix."
+      "description": "Keys are table names; any valid SQL identifier."
     },
 
     "TableSpec": {

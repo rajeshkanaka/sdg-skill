@@ -32,14 +32,15 @@ def _usage(
 def test_usd_cost_against_hand_calculation() -> None:
     """Reference row: 1000 input + 500 output on gemini-3-flash-preview.
 
-    Hand calc: ``0.00030 * 1.0 + 0.00250 * 0.5 = 0.001550``.
+    Hand calc against the May-2026 published rate ($0.50 / 1M input,
+    $3.00 / 1M output): ``0.00050 * 1.0 + 0.00300 * 0.5 = 0.002000``.
     Quantized to six decimal places.
     """
     usage = _usage(input_tokens=1000, output_tokens=500)
 
     cost = usd_cost(usage, model="gemini-3-flash-preview")
 
-    assert cost == Decimal("0.001550")
+    assert cost == Decimal("0.002000")
 
 
 def test_usd_cost_zero_tokens_is_zero() -> None:
@@ -66,3 +67,25 @@ def test_usd_cost_unknown_model_raises_typed_error() -> None:
 
     with pytest.raises(UnknownPricingError):
         usd_cost(usage, model="not-a-model")
+
+
+# Every model selectable via SDG_SKILL_VERTEX_MODEL must have a pricing
+# entry, otherwise the cost-summary step in `sdg-skill demo` crashes with
+# UnknownPricingError on the first emission. Adding a model = one entry
+# in PRICING + one line in this list. Acceptance: positive cost.
+@pytest.mark.parametrize(
+    "model",
+    [
+        "gemini-3-flash-preview",
+        "gemini-3.1-flash-lite",
+        "gemini-3.1-pro-preview",
+        "gemini-2.5-pro",
+        "gemini-2.5-flash-lite",
+    ],
+)
+def test_every_supported_model_has_pricing(model: str) -> None:
+    usage = _usage(input_tokens=1000, output_tokens=500)
+
+    cost = usd_cost(usage, model=model)
+
+    assert cost > Decimal("0"), f"pricing missing for {model!r}"

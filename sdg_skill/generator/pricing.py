@@ -1,28 +1,24 @@
 """Per-completion USD cost helper.
 
-The constants below cover the Phase-0 default model
-``gemini-3-flash-preview`` and the GA fallback ``gemini-2.5-flash``.
+Covers every model the runtime can select via ``SDG_SKILL_VERTEX_MODEL``
+or the ``VertexClient`` ``model=`` kwarg. Rates are per-1k-token USD,
+text-input tier (the only tier this project bills against — the prompt
+is text, the response is text), Standard pricing (not Batch / Priority).
 
-Per-1k-token rates:
+Source: https://ai.google.dev/gemini-api/docs/pricing (verified
+2026-05-10). For the two ``gemini-2.5-pro`` and ``gemini-3.1-pro-preview``
+models that publish tiered prices (≤200k vs >200k context), the entry
+uses the cheaper ≤200k tier; runs that exceed 200k tokens will under-
+report cost slightly. ``gemini-2.5-flash`` is kept for the existing
+``preferred_model: gemini-2.5-flash`` references in tests / contracts.
 
-* ``gemini-3-flash-preview`` — preview model. The published price is not
-  yet surfaced on the public Vertex pricing page; the rates below mirror
-  ``gemini-2.5-flash`` so :func:`usd_cost` produces a credible estimate
-  for provenance during the preview window. The figure is explicitly
-  approximate and is replaced when Google publishes the official rate.
-* ``gemini-2.5-flash`` — input ``$0.30`` per 1M tokens, output ``$2.50``
-  per 1M tokens (output bills thinking tokens together with visible
-  candidates).
-
-The Google Cloud invoice is the authoritative ledger for billed amounts.
-The result of :func:`usd_cost` is therefore explicitly *approximate* and
-is written into provenance as a best-effort estimate. The function
-never blocks a run.
+The Google Cloud invoice remains the authoritative ledger; this module
+produces a best-effort estimate for provenance. ``usd_cost`` never
+blocks a run.
 
 USD values are kept in :class:`decimal.Decimal` end-to-end; the
-generator and provenance writer must serialise them as strings when
-crossing JSON boundaries to avoid the binary-float drift that would
-otherwise hide pennies.
+generator and provenance writer serialise them as strings when crossing
+JSON boundaries to avoid binary-float drift.
 """
 
 from __future__ import annotations
@@ -34,21 +30,36 @@ from sdg_skill.generator.llm_clients import UsageMetadata
 __all__ = ["PRICING", "UnknownPricingError", "usd_cost"]
 
 
-# Per-1k-token USD costs. Approximate; the Google Cloud invoice is the
-# authoritative ledger. This module produces a best-effort cost for
-# provenance and never blocks a run.
-#
-# gemini-3-flash-preview is in preview at the time of writing; its public
-# rate is unannounced. The placeholder below mirrors gemini-2.5-flash and
-# is marked approximate in provenance via usd_cost_approximate=True.
+# Per-1k-token USD rates. Adding a model = one entry below + one entry
+# in the parametrize list of tests/unit/test_pricing.py. Tiered models
+# use the ≤200k-tokens tier (the demo never exceeds it; runs that do
+# will under-report by ≤2x).
 PRICING: dict[str, dict[str, Decimal]] = {
+    # Gemini 3 family — global endpoint, preview but officially priced.
     "gemini-3-flash-preview": {
-        "input_per_1k_usd": Decimal("0.00030"),
-        "output_per_1k_usd": Decimal("0.00250"),
+        "input_per_1k_usd": Decimal("0.00050"),
+        "output_per_1k_usd": Decimal("0.00300"),
     },
+    "gemini-3.1-flash-lite": {
+        "input_per_1k_usd": Decimal("0.00025"),
+        "output_per_1k_usd": Decimal("0.00150"),
+    },
+    "gemini-3.1-pro-preview": {
+        "input_per_1k_usd": Decimal("0.00200"),  # ≤200k context tier
+        "output_per_1k_usd": Decimal("0.01200"),
+    },
+    # Gemini 2.5 family — regional endpoints (e.g. us-central1).
     "gemini-2.5-flash": {
         "input_per_1k_usd": Decimal("0.00030"),
         "output_per_1k_usd": Decimal("0.00250"),
+    },
+    "gemini-2.5-pro": {
+        "input_per_1k_usd": Decimal("0.00125"),  # ≤200k context tier
+        "output_per_1k_usd": Decimal("0.01000"),
+    },
+    "gemini-2.5-flash-lite": {
+        "input_per_1k_usd": Decimal("0.00010"),
+        "output_per_1k_usd": Decimal("0.00040"),
     },
 }
 
@@ -79,8 +90,7 @@ def usd_cost(usage: UsageMetadata, model: str) -> Decimal:
     rates = PRICING.get(model)
     if rates is None:
         raise UnknownPricingError(
-            f"no pricing entry for model {model!r}; "
-            f"known models: {sorted(PRICING.keys())}"
+            f"no pricing entry for model {model!r}; known models: {sorted(PRICING.keys())}"
         )
 
     input_cost = (Decimal(usage.input_tokens) / _PER_1K) * rates["input_per_1k_usd"]

@@ -106,3 +106,120 @@ def test_vertex_client_rejects_regional_location_for_gemini_3(
         "global" in msg
     ), "error must direct the reader to GOOGLE_CLOUD_LOCATION=global"
     assert "gemini-3-flash-preview" in msg, "error must name the offending model"
+
+
+def _bootstrap_global_env(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    """Set the four GOOGLE_* vars to a valid global-endpoint configuration.
+
+    Shared helper for the env-var / centralization tests below. The fake
+    ``key.json`` is a real readable file so ``_ensure_credentials_readable``
+    passes; its contents are irrelevant because no network call is made
+    during ``VertexClient.__init__``.
+    """
+    fake_creds = tmp_path / "key.json"
+    fake_creds.write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", str(fake_creds))
+    monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "1")
+    monkeypatch.setenv("GOOGLE_CLOUD_LOCATION", "global")
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "adktalentpulse360")
+
+
+def test_default_model_unchanged_when_env_unset(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    """Demo-day safety: no env var → default stays gemini-3-flash-preview.
+
+    The demo and every existing caller construct ``VertexClient()`` with
+    no model kwarg. This test pins that path to the preview model so a
+    drift in the default would fail loudly here before ever reaching
+    a billed Vertex call.
+    """
+    monkeypatch.delenv("SDG_SKILL_VERTEX_MODEL", raising=False)
+    _bootstrap_global_env(monkeypatch, tmp_path)
+
+    client = VertexClient()
+
+    assert client.model == "gemini-3-flash-preview"
+
+
+def test_env_var_selects_model(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    """``SDG_SKILL_VERTEX_MODEL`` is the single config knob the user flips."""
+    monkeypatch.setenv("SDG_SKILL_VERTEX_MODEL", "gemini-3.1-pro-preview")
+    _bootstrap_global_env(monkeypatch, tmp_path)
+
+    client = VertexClient()
+
+    assert client.model == "gemini-3.1-pro-preview"
+
+
+def test_explicit_kwarg_beats_env_var(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    """Constructor kwarg always wins so library callers stay deterministic."""
+    monkeypatch.setenv("SDG_SKILL_VERTEX_MODEL", "gemini-3.1-pro-preview")
+    _bootstrap_global_env(monkeypatch, tmp_path)
+
+    client = VertexClient(model="gemini-3-flash-preview")
+
+    assert client.model == "gemini-3-flash-preview"
+
+
+def test_empty_env_var_treated_as_unset(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    """Stray ``export SDG_SKILL_VERTEX_MODEL=`` must not erase the default."""
+    monkeypatch.setenv("SDG_SKILL_VERTEX_MODEL", "")
+    _bootstrap_global_env(monkeypatch, tmp_path)
+
+    client = VertexClient()
+
+    assert client.model == "gemini-3-flash-preview"
+
+
+def test_regional_location_rejected_for_gemini_3_1(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    """Regression: the location check must also catch gemini-3.1-* models.
+
+    The previous ``startswith("gemini-3-")`` check was False for
+    ``gemini-3.1-flash-lite`` (which starts with ``gemini-3.``) and would
+    have let a regional-endpoint misconfiguration through, surfacing as a
+    404 on the first call. The tuple-prefix check fixes that.
+    """
+    fake_creds = tmp_path / "key.json"
+    fake_creds.write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", str(fake_creds))
+    monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "1")
+    monkeypatch.setenv("GOOGLE_CLOUD_LOCATION", "us-central1")
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "adktalentpulse360")
+
+    with pytest.raises(MissingVertexEnvError) as excinfo:
+        VertexClient(model="gemini-3.1-flash-lite")
+
+    msg = str(excinfo.value)
+    assert "global" in msg
+    assert "gemini-3.1-flash-lite" in msg
+
+
+def test_regional_location_allowed_for_gemini_2_5(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    """The location check must NOT block GA gemini-2.5-* models on regional endpoints."""
+    fake_creds = tmp_path / "key.json"
+    fake_creds.write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", str(fake_creds))
+    monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "1")
+    monkeypatch.setenv("GOOGLE_CLOUD_LOCATION", "us-central1")
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "adktalentpulse360")
+
+    client = VertexClient(model="gemini-2.5-pro")
+
+    assert client.model == "gemini-2.5-pro"

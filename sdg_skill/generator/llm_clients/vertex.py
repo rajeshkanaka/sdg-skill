@@ -207,16 +207,28 @@ def _ensure_env() -> None:
         )
 
 
+#: Default model used when neither the constructor kwarg nor the env var
+#: ``SDG_SKILL_VERTEX_MODEL`` selects one. Kept stable to preserve
+#: demo-day behavior; flip via .env / env var, not by editing this line.
+DEFAULT_MODEL = "gemini-3-flash-preview"
+
+# Model-name prefixes that require GOOGLE_CLOUD_LOCATION="global". Any
+# Gemini-3 family member (3, 3.1, 3.2, ...) is published to the global
+# Vertex endpoint only; a regional location like ``us-central1`` returns
+# 404 on the first call. The tuple form lets ``str.startswith`` cover
+# both ``gemini-3-flash-preview`` and ``gemini-3.1-flash-lite`` without
+# falsely matching the GA ``gemini-2.5-*`` family.
+_GLOBAL_ONLY_PREFIXES: tuple[str, ...] = ("gemini-3-", "gemini-3.")
+
+
 def _ensure_location_matches_model(model: str) -> None:
     """Surface an early, typed error when the location/model pair is incompatible.
 
-    The Gemini-3 preview models are published only to the global Vertex
-    endpoint. Constructing a client with ``model="gemini-3-flash-preview"``
-    while ``GOOGLE_CLOUD_LOCATION`` points at a regional endpoint such as
-    ``us-central1`` would otherwise produce a 404 on the first call,
-    long after the run started. Catch the misconfiguration up front.
+    The Gemini-3 / 3.1 preview models are published only to the global
+    Vertex endpoint. Catch the misconfiguration up front so a 404 long
+    after the run starts becomes a typed error at construction time.
     """
-    if not model.startswith("gemini-3-"):
+    if not model.startswith(_GLOBAL_ONLY_PREFIXES):
         return
     location = (os.environ.get("GOOGLE_CLOUD_LOCATION") or "").strip()
     if location.lower() != "global":
@@ -263,7 +275,7 @@ class VertexClient:
     def __init__(
         self,
         *,
-        model: str = "gemini-3-flash-preview",
+        model: str | None = None,
         temperature: float = 0.0,
         top_p: float = 0.95,
         max_output_tokens: int = 32768,
@@ -271,6 +283,14 @@ class VertexClient:
         max_retries: int = 3,
         thinking_budget: int = 0,
     ) -> None:
+        # Resolution: explicit kwarg > SDG_SKILL_VERTEX_MODEL env var
+        # (set in shell or .env loaded by the CLI) > DEFAULT_MODEL.
+        # Empty env values are treated as unset so a stray export does
+        # not silently override the default.
+        if model is None:
+            model = (
+                os.environ.get("SDG_SKILL_VERTEX_MODEL") or ""
+            ).strip() or DEFAULT_MODEL
         _ensure_env()
         _ensure_credentials_readable()
         _ensure_location_matches_model(model)
