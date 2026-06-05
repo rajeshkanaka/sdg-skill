@@ -11,12 +11,12 @@
 
 | Field | Value |
 |-------|-------|
-| **Phase** | F — AUTODRIVE-ESSENTIALS closed; the runtime half now also reads the authored `specs.md` end-to-end (ADR-015). The investigation `docs/plans/INVESTIGATION-spec-runtime-disconnect.md` is RESOLVED. |
-| **Active task** | None. The runtime path consumes the authored `specs.md` via `compose --spec` and `demo --spec / --no-spec`. After v5 review remediation, composing `examples/delta-astra/schema.sql` with `--spec examples/delta-astra/expected-specs.md` produces a **46,115-byte** skill (was 45,915 — +200 bytes after the contract-hints newline fix) carrying every authored generator, PII tag, FK `do_not_invent` marker, the `Contract directives` block, AND now a properly line-broken per-column hints table the LLM can parse. `provenance.spec_sha256` hashes the authored bytes; the skill identity tuple finally captures what the team authored. The chained `compose --spec → validate` regression test proves G08 lands PASS (not SKIP) when the authored contract declares `null_policy.per_column`. Test surface: 333 tests (was 331; +2 new for the v5 F1 / F3 regression coverage); ruff clean; mypy --strict clean across 31 source files. |
-| **Last commit** | TBD — `fix/v5-contract-hints-newline` will squash-merge onto `main` after this remediation pass. |
-| **Branch** | `fix/v5-contract-hints-newline` (per CLAUDE.md branching rule; PR squash-merges into `main`). |
-| **Last action** | v5 review remediation: fixed F1 Jinja newline bug in `prompts/base_template.md.j2` (per-column hints table now renders one row per physical line); added F3 regression test pinning distribution / null_rate / PII column placement; added F4 T49 to TASKS.md; clarified F5 by listing `parsed_schema.json`, `compose_meta.json`, and conditional `specs.md` sidecars in the `compose --help` docstring. |
-| **Next action** | Squash-merge `fix/v5-contract-hints-newline` into `main`. Remaining follow-ups: (F2) live Vertex demo with G05/G06/G08 PASS — needs the four `GOOGLE_*` env vars + ~$1 spend; (F6) `pytest-playwright` to dev deps + e2e fixtures; (eval) `sdg_skill/eval/_pipeline.py` still synthesises a placeholder; (schema) v1 contract schema amendment for `xor_parent` / `file_url_domain` relationship blocks. |
+| **Phase** | F — AUTODRIVE-ESSENTIALS closed; current `main` has advanced through T53 / grammar follow-up work. |
+| **Active task** | None — pick the next unblocked item from `TASKS.md`. |
+| **Last commit** | `3ef0d72` — T53 + grammar: centralize Vertex model env var; relax Tables key regex (#2). |
+| **Branch** | `rajesh_kanakaresume-state-fa24` (resume reconciliation branch from `main`). |
+| **Last action** | Resume reconciliation: git is on `main` history at `3ef0d72`; the old `fix/v5-contract-hints-newline` handoff is no longer the active checkout. |
+| **Next action** | Pick up T09 — tests for structured logger (`sdg_skill/io/log.py`) — unless a newer user request supersedes the backlog. |
 | **Blockers** | None. Live Vertex demo against the new path remains a follow-up — exit-code-0 with G05/G06/G08 in PASS (not SKIP) is the remaining empirical signal that requires the four `GOOGLE_*` env vars and a small spend. |
 | **Decision log** | ADR-001..ADR-014 (see prior history) · **ADR-015 authored specs.md flows into the runtime composer end-to-end (this PR)**. |
 
